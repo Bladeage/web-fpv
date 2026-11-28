@@ -42,3 +42,34 @@ test('Prompt 229: Wald aus OpenStreetMap wird zu Bäumen, nur ohne DOM', async (
   const dgm = { w: 64, h: 64, data: new Float32Array(4096).fill(50) }, a = { bbox: bb, crs: 'EPSG:25832', startNear: [500500, 5300500], name: 't', place: '', attribution: '' };
   assert.ok(rwPack(a, dgm, null, { roof: [], wall: [], roofId: [], wallId: [], info: [] }, null, w).meta.trees > 1000, 'Bäume ohne DOM aus Wald');
 });
+
+test('Prompt 258: einzelne Bäume, Baumreihen und Parks aus OpenStreetMap (Innenstadt ohne Wald)', async () => {
+  const { osmWoods } = await import('../src/rwroads.js');
+  const { woodTrees, rwPack } = await import('../src/rwload.js');
+  const bb = [500000, 5300000, 501000, 5301000], ll = (e, n) => { const [lat, lon] = fromUtm(e, n, 32); return { lat, lon }; };
+  const sq = (e0, n0, e1, n1) => [ll(e0, n0), ll(e1, n0), ll(e1, n1), ll(e0, n1), ll(e0, n0)];
+  const j = { elements: [{ type: 'node', tags: { natural: 'tree' }, ...ll(500600, 5300400) }, { type: 'node', tags: { natural: 'tree' }, ...ll(502000, 5300400) },
+    { type: 'way', tags: { natural: 'tree_row' }, geometry: [ll(500100, 5300900), ll(500180, 5300900)] },
+    { type: 'way', tags: { leisure: 'park' }, geometry: sq(500000, 5300000, 500260, 5300260) }] };
+  const asked = [], w = await osmWoods({ overpass: ['https://o/api'] }, bb, 32, { text: async u => { asked.push(decodeURIComponent(u)); return JSON.stringify(j); } });
+  assert.ok(/node\[natural=tree\]/.test(asked[0]) && /natural=tree_row/.test(asked[0]) && /leisure=park/.test(asked[0]));
+  assert.equal(w.length, 0, 'kein Wald'); assert.equal(w.parks.length, 1); assert.equal(w.points.length, 2 + 11, 'zwei Bäume, Reihe 80 m alle 8 m');
+  assert.ok(Math.abs(w.points[0][0] - 100) < 0.5 && Math.abs(w.points[0][1] - 100) < 0.5, 'Baum 100 m östlich, 100 m südlich der Mitte: ' + w.points[0]);
+  const t = woodTrees(w, 1000), single = t.filter(q => q[2] < 16.01 && Math.abs(q[0] - 100) < 0.5 && Math.abs(q[1] - 100) < 0.5);
+  assert.equal(single.length, 1, 'der Baum steht an seinem Ort'); assert.ok(!t.some(q => q[0] > 600), 'Baum außerhalb des Gebiets fällt weg');
+  const park = t.filter(q => q[0] < -230 && q[1] > 230);
+  assert.ok(park.length >= 60 && park.length <= 140, 'Park 260 x 260 m locker bestanden: ' + park.length);
+  assert.ok(t.filter(q => Math.abs(q[1] + 400) < 0.5 && q[0] >= -400.5 && q[0] <= -319.5).length === 11, 'Baumreihe');
+  const dgm = { w: 64, h: 64, data: new Float32Array(4096).fill(50) }, a = { bbox: bb, crs: 'EPSG:25832', startNear: [500500, 5300500], name: 't', place: '', attribution: '' };
+  assert.equal(rwPack(a, dgm, null, { roof: [], wall: [], roofId: [], wallId: [], info: [] }, null, w).meta.trees, t.length);
+});
+
+test('Prompt 258: OpenStreetMap antwortet nicht: Ort lädt ohne Bäume und merkt sich den Grund', async () => {
+  const { rwFetchArea, rwAreaAt } = await import('../src/rwload.js');
+  const { tiff } = await import('./tiffwrite.mjs');
+  const src = { id: 't', name: 'T', land: 'Berlin', crs: 'EPSG:25832', dgm: { url: 'https://a.test/wcs', coverage: 'dgm' }, roads: { overpass: ['https://o/api'] } };
+  const n = 32, A = { ...rwAreaAt(500500, 5300500, src), n, place: 'A' };
+  const dgm = tiff({ levels: [{ w: n, h: n, tw: n, th: n, vals: () => [50] }], bps: 32, fmt: 3, spp: 1, comp: 1 });
+  const p = await rwFetchArea(A, src, async () => dgm, async u => { if (u.includes('o/api')) throw new Error('Keine Verbindung'); return null; }, () => {}, { far: false });
+  assert.equal(p.meta.trees, 0); assert.equal(p.meta.treeErr, true);
+});

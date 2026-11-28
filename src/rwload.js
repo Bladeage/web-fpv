@@ -197,6 +197,15 @@ export function woodTrees(polys, size) {
     const px = x + (rnd() - 0.5)*8, pz = z + (rnd() - 0.5)*8, ht = 14 + rnd()*10;
     if (P.some(([r, x0, x1, z0, z1]) => px >= x0 && px <= x1 && pz >= z0 && pz <= z1 && inP(px, pz, r))) out.push([px, pz, ht, Math.min(5, ht*0.3)]);
   }
+  // Parks (Prompt 258): lockerer Bestand, Raster 26 m, Höhe 10 bis 20 m (Schätzung: Wiese mit Baumgruppen, etwa ein Fünftel vom Wald)
+  const K = (polys.parks || []).filter(r => r.length > 2).map(r => [r, ...r.reduce((b, [x, z]) => [Math.min(b[0], x), Math.max(b[1], x), Math.min(b[2], z), Math.max(b[3], z)], [1e9, -1e9, 1e9, -1e9])]);
+  if (K.length) for (let z = 13 - h; z < h; z += 26) for (let x = 13 - h; x < h; x += 26) {
+    const px = x + (rnd() - 0.5)*18, pz = z + (rnd() - 0.5)*18, ht = 10 + rnd()*10;
+    if (K.some(([r, x0, x1, z0, z1]) => px >= x0 && px <= x1 && pz >= z0 && pz <= z1 && inP(px, pz, r))) out.push([px, pz, ht, Math.min(5, ht*0.3)]);
+  }
+  // Einzelne Bäume und Baumreihen: echte Orte aus OpenStreetMap. Höhe 9 bis 16 m, Krone 0,35 x Höhe (Schätzung: Straßenbaum; die Höhe
+  // steht in OSM nur selten). Höchstens 8 000 je Gebiet (Schätzung, damit das Bild flüssig bleibt).
+  for (const [px, pz] of (polys.points || []).slice(0, 8000)) if (Math.abs(px) < h && Math.abs(pz) < h) { const ht = 9 + rnd()*7; out.push([px, pz, ht, Math.min(5, ht*0.35)]); }
   return out;
 }
 export function dropWires(trees, nd, n, cell) {
@@ -398,8 +407,11 @@ export async function rwFetchArea(a, src, get, text, say = () => {}, opt = {}) {
   }
   say('Bäume', 0.92);
   // Ohne DOM: Bäume in Waldflächen aus OpenStreetMap (Prompt 229), wenn die Quelle Overpass kennt; ohne Antwort keine Bäume
-  const woods = !dom && srcs[0].roads && srcs[0].roads.overpass ? await osmWoods(srcs[0].roads, a.bbox, crsZone(a.crs), { text }).catch(() => null) : null;
+  // treeErr (Prompt 258): Der Dienst antwortete nicht. Das Menü sagt es, sonst sieht es aus, als gäbe es dort keine Bäume.
+  let treeErr = false;
+  const woods = !dom && srcs[0].roads && srcs[0].roads.overpass ? await osmWoods(srcs[0].roads, a.bbox, crsZone(a.crs), { text }).catch(e => { if (/Abgebrochen/.test(String(e && e.message))) throw e; treeErr = true; return null; }) : null;
   const p = rwPack(a, dgm, dom, bld, dop, woods);
+  if (treeErr) p.meta.treeErr = true;
   if (opt.far !== false) p.far = await rwFetchFar(a, srcs[0], get, say).catch(() => null);   // Umgebung: ohne sie geht es auch
   p.meta.attribution = [...new Set(srcs.map(s => s.attribution).filter(Boolean))].join('; ');
   return p;
