@@ -223,10 +223,22 @@ async function overpass(r, q, net) {
 // Relationen) relativ zur Gebietsmitte, x Ost, z Süd. Wie die Straßen nur mit erfundenen Antworten getestet.
 export async function osmWoods(r, bbox, zone, net) {
   const g = geoBoxOf(bbox, zone), b = [g.minLat, g.minLon, g.maxLat, g.maxLon].map(v => v.toFixed(6)).join(','), ec = (bbox[0] + bbox[2])/2, nc = (bbox[1] + bbox[3])/2;
-  const j = await overpass(r, '[out:json][timeout:25];(nwr[landuse=forest](' + b + ');nwr[natural=wood](' + b + '););out geom;', net), out = [];
+  // Dazu (Nutzer, Prompt 258: Berlin ohne Bäume, in der Innenstadt gibt es keinen Wald): einzelne Bäume (natural=tree), Baumreihen
+  // (natural=tree_row) und Parks (leisure=park). Gemessen 28.11.2026, Berlin-Mitte 1 x 1 km: 1 126 Bäume, 3 Reihen, 11 Parks, kein Wald.
+  // Rückgabe wie bisher die Ringe des Waldes, daran points (Bäume und Punkte der Reihen alle 8 m, Schätzung) und parks (Ringe).
+  const j = await overpass(r, '[out:json][timeout:25];(nwr[landuse=forest](' + b + ');nwr[natural=wood](' + b + ');node[natural=tree](' + b + ');way[natural=tree_row](' + b + ');nwr[leisure=park](' + b + '););out geom;', net), out = [];
+  out.points = []; out.parks = [];
   const ring = gm => gm.filter(p => p).map(p => { const u = toUtm(p.lat, p.lon, zone); return [u[0] - ec, nc - u[1]]; });
   for (const el of j.elements || []) {
-    if (el.geometry) out.push(ring(el.geometry));
+    const tg = el.tags || {};
+    if (tg.natural === 'tree') { if (el.type === 'node' && isFinite(el.lat)) out.points.push(ring([el])[0]); continue; }
+    if (tg.natural === 'tree_row') {
+      const l = ring(el.geometry || []);
+      for (let i = 0, rest = 0; i + 1 < l.length; i++) { const dx = l[i + 1][0] - l[i][0], dz = l[i + 1][1] - l[i][1], d = Math.hypot(dx, dz); let t = rest; for (; t <= d; t += 8) out.points.push([l[i][0] + dx*t/(d || 1), l[i][1] + dz*t/(d || 1)]); rest = t - d; }
+      continue;
+    }
+    const to = tg.leisure === 'park' ? out.parks : out;
+    if (el.geometry) to.push(ring(el.geometry));
     // Relation: der Umriss besteht oft aus mehreren Teilstücken. An gleichen Endpunkten zu Ringen zusammensetzen (Prüfung Geo Nr. 8);
     // vorher wurde jedes Teilstück ein eigener „Ring“ und der Wald blieb leer. Löcher (inner) bleiben unbeachtet.
     const open = (el.members || []).filter(m => m.role === 'outer' && m.geometry).map(m => m.geometry.filter(p => p)).filter(g => g.length > 1);
@@ -239,7 +251,7 @@ export async function osmWoods(r, bbox, zone, net) {
           if (f || l) { c = c.concat((f ? g : g.slice().reverse()).slice(1)); open.splice(i, 1); grew = true; break; }
         }
       }
-      out.push(ring(c));
+      to.push(ring(c));
     }
   }
   return out;
