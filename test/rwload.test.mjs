@@ -247,3 +247,14 @@ test('Luftbild des Landes nicht abrufbar (Sachsen-Anhalt, Prompt 254): Ort lädt
   assert.equal(p.dop, null, 'kein Luftbild, das Hauptprogramm nimmt Sentinel-2'); assert.ok(p.meta, 'Gebiet ist geladen');
   await assert.rejects(rwFetchArea(A, srcA, get('Abgebrochen'), async () => null, () => {}, { far: false }), /Abgebrochen/);
 });
+
+test('Karte: Stufe je Land (Prompt 256): grau, rot, gelb, grün, blau; gesperrtes Luftbild zählt nicht', async () => {
+  const { rwLandLevel } = await import('../src/rwload.js');
+  const lvl = id => { const s = RW_SOURCES.find(x => x.id === id); return rwLandLevel(s, s.land === 'Nordrhein-Westfalen'); };
+  assert.equal(lvl('nrw'), 4, 'NRW blau'); assert.equal(lvl('mv'), 3, 'Mecklenburg-Vorpommern grün');
+  for (const id of ['ni', 'rp']) assert.equal(lvl(id), 3, id + ' grün: Gebäude, Bäume aus OSM-Wald');
+  for (const id of ['bw', 'sl', 'by', 'hb', 'he', 'sh', 'sn']) assert.equal(lvl(id), 2, id + ' gelb');
+  assert.equal(lvl('st'), 0, 'Sachsen-Anhalt dunkelgrau: Luftbild für Browser gesperrt, keine Höhen');
+  assert.equal(rwLandLevel({ dgm: {}, dop: {} }), 1, 'nur Luftbild und Höhe: rot');
+  assert.equal(rwLandLevel({ dgm: null, dop: null }), 0);
+});
