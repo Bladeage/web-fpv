@@ -26,11 +26,15 @@ export const RW_SOURCES = [{
 // sonst Kacheln: tpl (Adresse mit {e}/{n} in km, zip: Datei darin), stac (Katalog, Sammlung coll, COG) oder index (Dateiliste,
 // Name beginnt mit tpl). Ohne dgm: Höhen aus der Welt-Quelle. dop: WMS-Luftbild (max: größtes Bild des Dienstes). lod2 (Q5): Gebäude,
 // zip: Datei im ZIP. Größe je Kachel gemessen: Brandenburg 30 MB, Berlin 27 MB, Niedersachsen bis 49 MB, Rheinland-Pfalz bis 163 MB (2 km), MV 75 MB (2 km).
+// Oberfläche für Bäume (Prompt 261): bDOM Brandenburg als WCS, deckt auch Berlin ab. Gemessen 28.11.2026 mit Origin unserer Seite:
+// CORS *, Berlin Alexanderplatz, Schmargendorf, Potsdam, Cottbus je 1 x 1 km ohne Lücken, 21 bis 41 % der Zellen über 3 m über Grund.
 { id: 'bb', roads: OSM_ROADS, name: 'Brandenburg (LGB)', land: 'Brandenburg', crs: 'EPSG:25833', dgm: { url: 'https://isk.geobasis-bb.de/ows/dgm_wcs', coverage: 'bb_dgm' },
+  dom: { url: 'https://isk.geobasis-bb.de/ows/bdom_wcs', coverage: 'bb_bdom' },
   dop: { url: 'https://isk.geobasis-bb.de/mapproxy/dop20c/service/wms', layer: 'bebb_dop20c' },
   lod2: { url: 'https://data.geobasis-bb.de/geobasis/daten/3d_gebaeude/lod2_gml/lod2_33{E}-{N}.zip', tileKm: 1, zip: '_geb.gml' }, attribution: 'GeoBasis-DE/LGB 2026, dl-de/by-2-0' },
 // Berlin: Höhen aus dem WCS Brandenburg (deckt Berlin ab, 2 s statt 69 s mit den XYZ-Kacheln von Berlin, gleiche Werte)
 { id: 'be', roads: OSM_ROADS, name: 'Berlin (Geoportal Berlin)', land: 'Berlin', crs: 'EPSG:25833', dgm: { url: 'https://isk.geobasis-bb.de/ows/dgm_wcs', coverage: 'bb_dgm' },
+  dom: { url: 'https://isk.geobasis-bb.de/ows/bdom_wcs', coverage: 'bb_bdom' },
   dop: { url: 'https://gdi.berlin.de/services/wms/truedop_2024', layer: 'truedop_2024' },
   lod2: { url: 'https://gdi.berlin.de/data/a_lod2/atom/LoD2_{E}_{N}.zip', tileKm: 1, zip: '.xml' }, attribution: 'Geoportal Berlin, dl-de/zero-2-0; GeoBasis-DE/LGB 2026, dl-de/by-2-0' },
 { id: 'ni', roads: OSM_ROADS, name: 'Niedersachsen (LGLN)', land: 'Niedersachsen', crs: 'EPSG:25832', dgm: { stac: 'https://dgm.stac.lgln.niedersachsen.de', coll: 'dgm1', km: 1 },
@@ -355,7 +359,7 @@ export async function rwFetchArea(a, src, get, text, say = () => {}, opt = {}) {
   }
   if (!dgm) throw new Error('Quelle ohne Höhen (WCS)');
   say('Oberfläche (Bäume)', 0.1);
-  const domR = !wms && srcs[0].dgm && (multi ? srcs.some(s => s.dom) : srcs[0].dom) ? await raster('dom', 'Oberflächen') : null, dom = domR ? domR.data : null;
+  const domR = !wms && srcs[0].dgm && (multi ? srcs.some(s => s.dom) : srcs[0].dom) ? await raster('dom', 'Oberflächen').catch(e => { if (/Abgebrochen/.test(String(e && e.message))) throw e; return null; }) : null, dom = domR ? domR.data : null;   // Oberfläche nicht abrufbar: ohne sie weiter, Bäume dann aus OpenStreetMap (Prompt 261)
   say('Luftbild', 0.2);
   // Fortschritt beim Herunterladen großer Dateien: Schritt mit MB
   const mb = (what, f, w = 0) => (n, t) => say(what + ' (' + (n/1e6).toFixed(1) + (t ? ' von ' + (t/1e6).toFixed(1) : '') + ' MB)', t ? f + w*n/t : f);   // w: Anteil des Schritts

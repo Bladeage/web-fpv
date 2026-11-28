@@ -73,3 +73,19 @@ test('Prompt 258: OpenStreetMap antwortet nicht: Ort lädt ohne Bäume und merkt
   const p = await rwFetchArea(A, src, async () => dgm, async u => { if (u.includes('o/api')) throw new Error('Keine Verbindung'); return null; }, () => {}, { far: false });
   assert.equal(p.meta.trees, 0); assert.equal(p.meta.treeErr, true);
 });
+
+test('Prompt 261: Spiegel ohne Antwort wird nicht bei jeder Kachel neu abgewartet; Berlin und Brandenburg haben ein Oberflächenmodell', async () => {
+  const { osmWoods, OVERPASS } = await import('../src/rwroads.js');
+  const { RW_SOURCES, rwLandLevel } = await import('../src/rwload.js');
+  for (const id of ['bb', 'be']) { const s = RW_SOURCES.find(x => x.id === id); assert.equal(s.dom.coverage, 'bb_bdom', id); assert.equal(rwLandLevel(s, false), 3); }
+  const bb = [500000, 5300000, 501000, 5301000], keep = { wait: OVERPASS.wait, bad: OVERPASS.bad };
+  OVERPASS.wait = 40; OVERPASS.bad = {};
+  try {
+    let calls = 0;
+    const net = { text: u => { calls++; return u.includes('lahm') ? new Promise(() => {}) : Promise.reject(new Error('o antwortet 429')); } };
+    const r = { overpass: ['https://lahm/api', 'https://voll/api'] };
+    await assert.rejects(osmWoods(r, bb, 32, net)); assert.equal(calls, 2, 'beide Spiegel einmal versucht');
+    const t0 = Date.now(); await assert.rejects(osmWoods(r, bb, 32, net), /antwortet gerade nicht/);
+    assert.equal(calls, 2, 'zweite Anfrage ohne Abruf'); assert.ok(Date.now() - t0 < 30, 'sofort');
+  } finally { OVERPASS.wait = keep.wait; OVERPASS.bad = keep.bad; }
+});

@@ -186,3 +186,11 @@ Nachtrag 25.11.2026: Der Dienst von Sachsen-Anhalt schickt `Access-Control-Allow
 - Gefunden und eingebaut: Baden-Württemberg `owsproxy.lgl-bw.de/owsproxy/wcs/WCS_INSP_BW_Hoehe_Coverage_DGM1`, Coverage `EL.ElevationGridCoverage` (Ausschnitt mit Achsen `E`, `N`, Skalierung trotzdem `x`, `y`; Höhen in ganzen Metern, Stuttgart 237 bis 327 m). Saarland `geoportal.saarland.de/gdi-sl/inspireraster/inspirewcsel`, Coverage `EL.GridCoverage` (Werte in cm, `scale: 0.01`; Saarbrücken 185 bis 231 m). Beide CORS `*`. Quelle der Adressen: Websuche und die Übersicht opendem.info (OpenDTM-DE).
 - Code: `dgm.axes` und `dgm.scale` in `wcsUrl` und `wcsTiff` (`src/rwload.js`).
 - Nicht offen oder nicht gefunden: Hessen `inspire-hessen.de/raster/dgm1/ows` (403, kein CORS), Sachsen-Anhalt `ST_LVermGeo_DGM1_WCS_OpenData` (403), Thüringen (Fähigkeiten ohne Coverage-Namen), Bayern, Sachsen, Bremen, Schleswig-Holstein, Hamburg (kein WCS gefunden; geprüfte Adressen 404). Dort bleiben die Höhen aus der Welt-Quelle. Der Katalog der GDI-DE war aus der Cloud-Umgebung nicht erreichbar.
+
+## Oberflächenmodell Brandenburg und Berlin (Prompt 261, 28.11.2026)
+
+- Gefunden und eingebaut: `https://isk.geobasis-bb.de/ows/bdom_wcs`, Coverage `bb_bdom` (bDOM, CORS `*`). Deckt Berlin ab wie der Höhendienst `bb_dgm`.
+- Gemessen mit `Origin` unserer Seite, je 1 x 1 km: Berlin Alexanderplatz, Berlin-Schmargendorf, Potsdam, Cottbus ohne Lücken; 21 bis 41 % der Zellen liegen mehr als 3 m über dem Gelände.
+- Folge: Bäume in Berlin und Brandenburg entstehen wie in NRW aus Oberfläche minus Gelände, ohne OpenStreetMap.
+- Ist die Oberfläche nicht abrufbar, lädt der Ort trotzdem; Bäume kommen dann aus OpenStreetMap.
+- Offen: Oberflächenmodelle der übrigen Länder (Niedersachsen ohne CORS, Rheinland-Pfalz nicht geprüft).
