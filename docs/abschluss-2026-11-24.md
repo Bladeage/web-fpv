@@ -4,7 +4,7 @@ Stand nach dem Feinschliff zum Release. Wer weiterarbeitet, liest zuerst dieses 
 
 ## Was seit dem 13.11.2026 dazukam
 
-- **Quellen der echten Welt (Q1 bis Q7, `docs/plan-quellen.md`):** Leser für TIFF, COG und ZIP; weltweite Höhen (AWS Terrain Tiles) und Sentinel-2 als Rückfall; Höhen, Luftbild und Gebäude für weitere Bundesländer; Straßen und Wald aus OpenStreetMap; Zwischenspeicher nach Leistung des Geräts; Karte mit vier Farbstufen je Land.
+- **Quellen der echten Welt (Q1 bis Q7, `docs/plan-quellen.md`):** Leser für TIFF, COG und ZIP; weltweite Höhen (AWS Terrain Tiles) und Sentinel-2 als Rückfall; Höhen, Luftbild und Gebäude für weitere Bundesländer; Straßen und Wald aus OpenStreetMap; Zwischenspeicher nach Leistung des Geräts; Karte mit Farbstufen je Land (seit 28.11.2026 fünf: dunkelgrau, rot, gelb, grün, blau).
 - **Aufträge:** Sprengladung fest an den Aufträgen zum Zerstören (scharf ab 10 m über Grund); Aufklärung als eigener Auftrag; „Gemischt“ (`hunt4`); Lagebild vor dem Start; Auswertung am Ende. Die DIS-Übung ist versteckt (10 Klicks auf den Hintergrund des Hauptmenüs).
 - **Prüfung der Funktionen (`docs/pruefung-2026-11-24.md`):** drei Durchsichten, 32 Fehler gemeldet, alle behoben oder entschärft. Tests dazu in `test/pruefung.test.mjs`.
 - **Feinschliff F1 bis F4 (`docs/plan-feinschliff.md`):** Einführung, Hinweise im Flug, klare Fehlermeldungen, Hilfe in vier Abschnitten; Touch-Knöpfe; Zurückspulen mit Betaflight (neuer Build, `bf_set_att`); einheitliche Begriffe; Seite „Über das Programm“ mit Neuerungen, Quellen und Lizenzen; Anleitung im README; Versionshinweise; Test-Liste.

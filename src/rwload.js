@@ -57,8 +57,8 @@ export const RW_SOURCES = [{
   ['he', 'Hessen', 'https://www.gds-srv.hessen.de/cgi-bin/lika-services/ogc-free-images.ows', 'he_dop_rgb', 'HVBG, Nutzung frei (HVGG § 24)', 3000],
   ['sh', 'Schleswig-Holstein', 'https://dienste.gdi-sh.de/WMS_SH_DOP20col_OpenGBD', 'sh_dop20_rgb', '© GeoBasis-DE/LVermGeo SH/CC BY 4.0'],
   ['sn', 'Sachsen', 'https://geodienste.sachsen.de/wms_geosn_dop-rgb/guest', 'sn_dop_020', 'GeoSN 2026, dl-de/by-2-0'],
-  ['st', 'Sachsen-Anhalt', 'https://www.geodatenportal.sachsen-anhalt.de/wss/service/ST_LVermGeo_DOP_WMS_OpenData/guest', 'lsa_lvermgeo_dop20_2', 'GeoBasis-DE / LVermGeo ST 2026, dl-de/by-2-0']
-].map(([id, land, url, layer, attribution, max]) => ({ id, name: land + ' (Luftbild)', land, crs: 'EPSG:25832', dgm: null, roads: OSM_ROADS, dop: { url, layer, max: max || 0 }, attribution })),
+  ['st', 'Sachsen-Anhalt', 'https://www.geodatenportal.sachsen-anhalt.de/wss/service/ST_LVermGeo_DOP_WMS_OpenData/guest', 'lsa_lvermgeo_dop20_2', 'GeoBasis-DE / LVermGeo ST 2026, dl-de/by-2-0', 0, true]   // blocked: Dienst schickt den CORS-Kopf doppelt, Browser lehnen ab (gemessen 25.11.2026)
+].map(([id, land, url, layer, attribution, max, blocked]) => ({ id, name: land + ' (Luftbild)', land, crs: 'EPSG:25832', dgm: null, roads: OSM_ROADS, dop: blocked ? { url, layer, max: max || 0, blocked: true } : { url, layer, max: max || 0 }, attribution })),
 {
   // WMS-Höhendienst (Etappe W2, docs/plan-gelaende-wms.md): Höhen eines OGC-WMS in EPSG:4326, etwa vom Rechner einer DIS-Übung.
   // Gilt überall (box null), ohne Gebäude, Bäume, Luftbild. Nie im Browser speichern (Lizenz der Quelle). use: 'dis' (nur für den
@@ -415,6 +415,17 @@ export function rwCellSources(a, srcs, toLand) {
   return out;
 }
 // Prüfen einer Quelle an einem Punkt (UTM im System der Quelle): kleine Abrufe je Ebene. Rückgabe [{ was, ok, text }].
+// Datenlage einer Quelle für die Karte (Nutzer, Prompt 256), jede Stufe enthält die vorige:
+// 0 keine Daten des Landes (dunkelgrau; der Ort lädt dann nur mit weltweiten Höhen und Sentinel-2), 1 nur Luftbild oder Höhe (rot),
+// 2 dazu Bäume (gelb), 3 dazu Gebäude (grün), 4 dazu das 3D-Mesh (blau; mesh sagt der Aufrufer, das Mesh gibt es nur in NRW).
+// Bäume: Oberflächenmodell des Landes oder Waldflächen aus OpenStreetMap (Annahme: zählt, weil das Programm dort Bäume setzt;
+// außerhalb von Wald stehen dann keine). Ein Luftbild, das Browser nicht abrufen dürfen (blocked), zählt nicht.
+export function rwLandLevel(s, mesh) {
+  if (!s.dgm && !(s.dop && !s.dop.blocked)) return 0;
+  if (!s.dom && !(s.roads && s.roads.overpass)) return 1;
+  if (!s.lod2) return 2;
+  return mesh ? 4 : 3;
+}
 export async function rwCheckSource(s, E, N, get, text) {
   const bb = [Math.round(E) - 100, Math.round(N) - 100, Math.round(E) + 100, Math.round(N) + 100], out = [];
   const run = async (was, fn) => { try { out.push({ was, ok: true, text: await fn() }); } catch (e) { out.push({ was, ok: false, text: String(e.message || e) }); } };
