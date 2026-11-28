@@ -8,7 +8,8 @@ import { rwRoads, roadWalk, laneOffset, laneOff, laneProfile } from './roads.js'
 
 // max Autos; near Abstand der Startkante zur Drohne (m); far ab hier ersetzen; speed m/s (Ortsverkehr 25 bis 45 km/h);
 // walk Länge eines Zufallswegs (m); front halber Winkel vor der Kamera, in dem kein Auto neu erscheint. Alles Schätzungen.
-export const TRAFFIC = { max: 8, near: [150, 600], far: 1200, speed: [7, 13], walk: [1500, 3000], minRoute: 120, front: Math.PI/6 };
+// max: 16 statt 8 (Nutzer, Prompt 262: Aufkommen verdoppeln).
+export const TRAFFIC = { max: 16, near: [150, 600], far: 1200, speed: [7, 13], walk: [1500, 3000], minRoute: 120, front: Math.PI/6 };
 export const CAR_COLS = [[0.75, 0.75, 0.78], [0.12, 0.12, 0.14], [0.55, 0.08, 0.06], [0.1, 0.22, 0.45], [0.85, 0.85, 0.82], [0.35, 0.36, 0.38]];
 export const traffic = { cars: [], key: '' };
 export const trafficOn = () => ambOn() && !!rw.show && rw.show.traffic !== false && !!rwRoads();

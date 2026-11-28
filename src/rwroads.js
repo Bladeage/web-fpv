@@ -214,9 +214,21 @@ export async function osmRoads(r, bbox, net) {
 }
 const osmKey = p => p.lat.toFixed(7) + ',' + p.lon.toFixed(7);   // derselbe OSM-Punkt in zwei Wegen
 // Overpass: Spiegel der Reihe nach, Antwort als JSON
+// Wartezeit und Sperre (Nutzer, Prompt 261: Ladebalken hing bei „Bäume 92 %“, beim ersten Laden und bei jeder Kachel): Ein Spiegel
+// bekommt höchstens wait ms. Antwortet er nicht oder mit einem Fehler, bleibt er rest ms lang aus. Sind alle aus, schlägt die
+// Anfrage sofort fehl, statt jede Kachel wieder warten zu lassen. Zeiten sind Schätzungen (übliche Antwort 1 bis 5 s).
+export const OVERPASS = { wait: 12000, rest: 300000, bad: {} };
 async function overpass(r, q, net) {
   let err = null;
-  for (const u of r.overpass) { try { return JSON.parse(await net.text(u + '?data=' + encodeURIComponent(q))); } catch (e) { if (/Abgebrochen/.test(String(e && e.message))) throw e; err = e; } }
+  for (const u of r.overpass) {
+    if ((OVERPASS.bad[u] || 0) > Date.now()) { err = err || new Error('OpenStreetMap antwortet gerade nicht'); continue; }
+    let timer = 0;
+    try {
+      const late = new Promise((ok, no) => { timer = setTimeout(() => no(new Error('OpenStreetMap antwortet nicht (' + OVERPASS.wait/1000 + ' s)')), OVERPASS.wait); });
+      return JSON.parse(await Promise.race([net.text(u + '?data=' + encodeURIComponent(q)), late]));
+    } catch (e) { if (/Abgebrochen/.test(String(e && e.message))) throw e; err = e; OVERPASS.bad[u] = Date.now() + OVERPASS.rest; }
+    finally { clearTimeout(timer); }
+  }
   throw err || new Error('Overpass nicht erreichbar');
 }
 // Wald aus OpenStreetMap (Prompt 229, für Gebiete ohne DOM): Ringe von landuse=forest und natural=wood (Wege und äußere Teile von

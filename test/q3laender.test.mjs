@@ -45,7 +45,7 @@ test('Vorlagen der Länder und Gebiet mit Umgebung aus der Welt-Quelle', async (
   for (const id of ['bb', 'be', 'mv', 'bw', 'sl']) assert.ok(RW_SOURCES.find(x => x.id === id).dgm.coverage, id + ': WCS (Q6)');
   for (const id of ['by', 'hb', 'he', 'sh', 'sn', 'st']) { const s = RW_SOURCES.find(x => x.id === id); assert.ok(s && s.dgm === null && s.dop.layer && s.land && s.attribution, id + ': nur Luftbild (Q6)'); }
   assert.equal(RW_SOURCES.find(x => x.id === 'he').dop.max, 3000);
-  const src = { ...RW_SOURCES.find(x => x.id === 'bb'), dop: null, lod2: null, dgm: { tpl: 'k3/{e}_{n}.tif', km: 1 } }, f = {};
+  const src = { ...RW_SOURCES.find(x => x.id === 'bb'), dop: null, lod2: null, dom: null, dgm: { tpl: 'k3/{e}_{n}.tif', km: 1 } }, f = {};
   for (const [e, n] of [[400, 5800], [401, 5800], [400, 5801], [401, 5801]]) f[`k3/${e}_${n}.tif`] = kachel(e, n);
   const welt = [];
   const get = Object.assign(async u => { if (u.includes('elevation-tiles')) { welt.push(u); throw new Error('Welt offline'); } if (!f[u]) throw new Error('404'); return f[u]; }, {});
