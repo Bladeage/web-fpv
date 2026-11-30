@@ -89,3 +89,63 @@ test('Prompt 261: Spiegel ohne Antwort wird nicht bei jeder Kachel neu abgewarte
     assert.equal(calls, 2, 'zweite Anfrage ohne Abruf'); assert.ok(Date.now() - t0 < 30, 'sofort');
   } finally { OVERPASS.wait = keep.wait; OVERPASS.bad = keep.bad; }
 });
+
+// Vektorkachel für den Test schreiben (Mapbox Vector Tile, nur was der Leser braucht)
+const pbVar = v => { const o = []; for (;;) { const c = v % 128; v = Math.floor(v/128); if (v) o.push(c + 128); else { o.push(c); return o; } } };
+const pbLen = (f, b) => [...pbVar(f*8 + 2), ...pbVar(b.length), ...b];
+const pbZig = v => v < 0 ? -v*2 - 1 : v*2;
+const pbStr = s => [...new TextEncoder().encode(s)];
+function vtLayer(name, feats, ext = 4096) {
+  const keys = [], vals = [], kI = k => { let i = keys.indexOf(k); if (i < 0) i = keys.push(k) - 1; return i; };
+  const vI = v => { const key = typeof v + ':' + v; let i = vals.findIndex(x => x[0] === key); if (i < 0) i = vals.push([key, typeof v === 'string' ? pbLen(1, pbStr(v)) : [...pbVar(5*8), ...pbVar(v)]]) - 1; return i; };
+  let out = pbLen(1, pbStr(name));
+  for (const f of feats) {
+    const tags = Object.entries(f.props || {}).flatMap(([k, v]) => [...pbVar(kI(k)), ...pbVar(vI(v))]), geom = [];
+    let x = 0, y = 0;
+    for (const r of f.rings) { r.forEach(([px, py], i) => { if (i === 0) geom.push(...pbVar(1*8 + 1)); if (i === 1) geom.push(...pbVar((r.length - 1)*8 + 2)); geom.push(...pbVar(pbZig(px - x)), ...pbVar(pbZig(py - y))); x = px; y = py; }); geom.push(...pbVar(1*8 + 7)); }
+    out = out.concat(pbLen(2, [...pbLen(2, tags), ...pbVar(3*8), ...pbVar(3), ...pbLen(4, geom)]));
+  }
+  for (const k of keys) out = out.concat(pbLen(3, pbStr(k)));
+  for (const v of vals) out = out.concat(pbLen(4, v[1]));
+  return pbLen(3, [...out, ...pbVar(5*8), ...pbVar(ext)]);
+}
+
+test('Prompt 263: Gebäude, Wald und Parks aus Vektorkacheln (ohne Overpass)', async () => {
+  const { vtDecode, vtFetch, VT } = await import('../src/rwvt.js');
+  const { rwFetchArea, rwAreaAt, vtBuildBld } = await import('../src/rwload.js');
+  const { tiff } = await import('./tiffwrite.mjs');
+  const { toUtm } = await import('../src/geo.js');
+  // Rechteck im Uhrzeigersinn auf dem Bildschirm (y nach Süden): außen
+  const box = (x0, y0, x1, y1) => [[x0, y0], [x1, y0], [x1, y1], [x0, y1]];
+  const tile = new Uint8Array([...vtLayer('building', [{ props: { render_height: 12 }, rings: [box(2000, 2000, 2060, 2040)] }, { props: {}, rings: [box(3000, 3000, 3040, 3040), box(3010, 3010, 3030, 3030).reverse()] }, { props: { render_height: 5 }, rings: [box(-200, 100, -150, 150)] }]),
+    ...vtLayer('landcover', [{ props: { class: 'wood', subclass: 'forest' }, rings: [box(0, 0, 1500, 4096)] }, { props: { class: 'grass', subclass: 'park' }, rings: [box(2500, 0, 4096, 1200)] }, { props: { class: 'farmland' }, rings: [box(1600, 1600, 1900, 1900)] }]),
+    ...vtLayer('water', [{ props: {}, rings: [box(0, 0, 10, 10)] }])]);
+  const d = vtDecode(tile, ['building', 'landcover']);
+  assert.equal(d.building.length, 3); assert.equal(d.building[0].props.render_height, 12); assert.equal(d.water, undefined);
+  assert.deepEqual(d.building[0].rings[0][0], [2000/4096, 2000/4096]); assert.equal(d.building[0].rings[0].length, 5, 'Ring geschlossen');
+  assert.equal(d.landcover[0].props.class, 'wood');
+  // Gebiet: die Kachel 14/8680/5725 (Füssen), 1 x 1 km um ihre Mitte
+  const n = 2**14, mid = (fx, fy) => { const lon = (8680 + fx)/n*360 - 180, lat = Math.atan(Math.sinh(Math.PI*(1 - 2*(5725 + fy)/n)))*180/Math.PI; return toUtm(lat, lon, 32); };
+  const [E, N] = mid(0.5, 0.5), bb = [E - 500, N - 500, E + 500, N + 500], asked = [];
+  VT.tpl = '';
+  const net = { text: async u => { asked.push(u); return JSON.stringify({ tiles: ['https://t/v1/{z}/{x}/{y}.pbf'] }); }, get: async u => { asked.push(u); if (!u.endsWith('/14/8680/5725.pbf')) throw new Error('t antwortet 404'); return tile; } };
+  const r = await vtFetch(bb, 32, net);
+  assert.equal(asked[0], VT.json); assert.ok(asked.includes('https://t/v1/14/8680/5725.pbf'));
+  assert.equal(r.buildings.length, 2, 'zwei Gebäude; Loch zählt nicht, das im Rand der Kachel auch nicht');
+  assert.equal(r.buildings[0].h, 12); assert.equal(r.buildings[1].h, VT.h, 'ohne Angabe die Schätzung');
+  const [bE, bN] = mid(2030/4096, 2020/4096); assert.ok(Math.abs(r.buildings[0].cx - bE) < 1 && Math.abs(r.buildings[0].cy - bN) < 1, 'Ort des Gebäudes');
+  assert.equal(r.woods.length, 1); assert.equal(r.woods.parks.length, 1);
+  // Klötze: 4 Wände je 2 Dreiecke, Dach 2 Dreiecke, Boden 1,5 m unter dem Gelände
+  const ob = vtBuildBld(r.buildings, () => 800);
+  assert.equal(ob.info.length, 2); assert.equal(ob.wallId.length, 16); assert.equal(ob.roofId.length, 4);
+  assert.ok(ob.roof.slice(0, 6).every(q => Math.abs(q[2] - 812) < 1e-6)); assert.ok(Math.abs(Math.min(...ob.wall.map(q => q[2])) - 798.5) < 1e-6);
+  // Ganzer Ladeweg: Quelle ohne eigene Gebäude und ohne Oberflächenmodell, Overpass antwortet nicht
+  const src = { id: 't', name: 'T', land: 'Bayern', crs: 'EPSG:25832', dgm: { url: 'https://a.test/wcs', coverage: 'dgm' }, roads: { overpass: ['https://o/api'] }, attribution: 'Land' };
+  const A = { ...rwAreaAt(E, N, src), n: 32, place: 'A' };
+  const dgm = tiff({ levels: [{ w: 32, h: 32, tw: 32, th: 32, vals: () => [800] }], bps: 32, fmt: 3, spp: 1, comp: 1 });
+  VT.tpl = '';
+  const p = await rwFetchArea(A, src, async u => u.includes('a.test') ? dgm : net.get(u), async u => { if (u.includes('o/api')) throw new Error('Keine Verbindung'); return net.text(u); }, () => {}, { far: false });
+  assert.equal(p.meta.buildings, 2, 'Gebäude aus den Kacheln'); assert.ok(p.meta.trees > 50, 'Bäume im Wald und im Park: ' + p.meta.trees);
+  assert.equal(p.meta.treeErr, undefined, 'Wald kam, auch ohne Overpass'); assert.match(p.meta.attribution, /Land; .*OpenFreeMap/);
+  VT.tpl = '';
+});

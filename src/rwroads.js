@@ -218,13 +218,15 @@ const osmKey = p => p.lat.toFixed(7) + ',' + p.lon.toFixed(7);   // derselbe OSM
 // bekommt höchstens wait ms. Antwortet er nicht oder mit einem Fehler, bleibt er rest ms lang aus. Sind alle aus, schlägt die
 // Anfrage sofort fehl, statt jede Kachel wieder warten zu lassen. Zeiten sind Schätzungen (übliche Antwort 1 bis 5 s).
 export const OVERPASS = { wait: 12000, rest: 300000, bad: {} };
-async function overpass(r, q, net) {
+// tries: so viele Spiegel höchstens versuchen (kleine Abfrage nach einzelnen Bäumen: einer, damit das Laden nicht 3 x wartet).
+async function overpass(r, q, net, wait = OVERPASS.wait, tries = 99) {
   let err = null;
   for (const u of r.overpass) {
     if ((OVERPASS.bad[u] || 0) > Date.now()) { err = err || new Error('OpenStreetMap antwortet gerade nicht'); continue; }
+    if (tries-- <= 0) break;
     let timer = 0;
     try {
-      const late = new Promise((ok, no) => { timer = setTimeout(() => no(new Error('OpenStreetMap antwortet nicht (' + OVERPASS.wait/1000 + ' s)')), OVERPASS.wait); });
+      const late = new Promise((ok, no) => { timer = setTimeout(() => no(new Error('OpenStreetMap antwortet nicht (' + wait/1000 + ' s)')), wait); });
       return JSON.parse(await Promise.race([net.text(u + '?data=' + encodeURIComponent(q)), late]));
     } catch (e) { if (/Abgebrochen/.test(String(e && e.message))) throw e; err = e; OVERPASS.bad[u] = Date.now() + OVERPASS.rest; }
     finally { clearTimeout(timer); }
@@ -233,12 +235,14 @@ async function overpass(r, q, net) {
 }
 // Wald aus OpenStreetMap (Prompt 229, für Gebiete ohne DOM): Ringe von landuse=forest und natural=wood (Wege und äußere Teile von
 // Relationen) relativ zur Gebietsmitte, x Ost, z Süd. Wie die Straßen nur mit erfundenen Antworten getestet.
-export async function osmWoods(r, bbox, zone, net) {
+// light (Prompt 263): nur einzelne Bäume und Baumreihen, kurze Wartezeit (6 s, Schätzung). Wald und Parks kommen dann aus den
+// Vektorkacheln (rwvt.js); die kleine Abfrage ohne Flächen ist schnell.
+export async function osmWoods(r, bbox, zone, net, light = false) {
   const g = geoBoxOf(bbox, zone), b = [g.minLat, g.minLon, g.maxLat, g.maxLon].map(v => v.toFixed(6)).join(','), ec = (bbox[0] + bbox[2])/2, nc = (bbox[1] + bbox[3])/2;
   // Dazu (Nutzer, Prompt 258: Berlin ohne Bäume, in der Innenstadt gibt es keinen Wald): einzelne Bäume (natural=tree), Baumreihen
   // (natural=tree_row) und Parks (leisure=park). Gemessen 28.11.2026, Berlin-Mitte 1 x 1 km: 1 126 Bäume, 3 Reihen, 11 Parks, kein Wald.
   // Rückgabe wie bisher die Ringe des Waldes, daran points (Bäume und Punkte der Reihen alle 8 m, Schätzung) und parks (Ringe).
-  const j = await overpass(r, '[out:json][timeout:25];(nwr[landuse=forest](' + b + ');nwr[natural=wood](' + b + ');node[natural=tree](' + b + ');way[natural=tree_row](' + b + ');nwr[leisure=park](' + b + '););out geom;', net), out = [];
+  const j = await overpass(r, '[out:json][timeout:25];(' + (light ? '' : 'nwr[landuse=forest](' + b + ');nwr[natural=wood](' + b + ');nwr[leisure=park](' + b + ');') + 'node[natural=tree](' + b + ');way[natural=tree_row](' + b + '););out geom;', net, light ? 6000 : OVERPASS.wait, light ? 1 : 99), out = [];
   out.points = []; out.parks = [];
   const ring = gm => gm.filter(p => p).map(p => { const u = toUtm(p.lat, p.lon, zone); return [u[0] - ec, nc - u[1]]; });
   for (const el of j.elements || []) {

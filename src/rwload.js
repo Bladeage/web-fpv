@@ -1,9 +1,10 @@
 /* Echte Welt: Gebiet aus offenen Geodiensten laden (Etappe L1). Ohne DOM: läuft im Browser (Laden per Koordinate)
    und in Node (tools/realworld.mjs legt so das eingebettete Monschau ab). Netz nur über die übergebene Funktion get(url).
    Ergebnis „Paket“: dieselben Daten wie die eingebetteten Dateien (Beschreibung, Höhen 16 Bit, Luftbild JPEG, Gebäude, Bäume). */
-import { readTiff, readTiffAsync, readLod2, readLod2Async, cogOpen, cogWindow, zipGet, gridTo, gridMask, fromUtm } from './geo.js';
+import { readTiff, readTiffAsync, readLod2, readLod2Async, cogOpen, cogWindow, zipGet, gridTo, gridMask, fromUtm, triangulate } from './geo.js';
 import { wmsFetchHeights, wmsFill } from './rwwms.js';
 import { osmWoods } from './rwroads.js';
+import { vtFetch, VT } from './rwvt.js';
 
 // Voreingestellte Quellen. NRW: Geobasis NRW, Datenlizenz Deutschland – Zero 2.0 (jede Nutzung ohne Bedingungen).
 // Gebiet als Rechteck in UTM (grob, mit Rand); an Grenzen entscheidet später die Reihenfolge der Quellen (L3).
@@ -409,15 +410,39 @@ export async function rwFetchArea(a, src, get, text, say = () => {}, opt = {}) {
     for (const i of o.roofId) bld.roofId.push(i + base);
     for (const i of o.wallId) bld.wallId.push(i + base);
   }
+  // OpenStreetMap als Vektorkacheln (Prompt 263, rwvt.js): Gebäude, wo die Quelle keine eigenen hat (amtliches LoD2 geht vor), und
+  // Wald und Parks, wo es kein Oberflächenmodell gibt. Gilt für Quellen, die OpenStreetMap nutzen (alle außer NRW und dem
+  // WMS-Höhendienst eines lokalen Rechners). Ohne Antwort: Gebäude fehlen, Wald wie bisher über Overpass.
+  const osm = !!(srcs[0].roads && srcs[0].roads.overpass), needBld = osm && !jobs.length && !bld.info.length;   // auch die Welt-Quelle (Länder ohne eigene Quelle, Ausland); der WMS-Höhendienst hat keine Straßen aus OSM
+  let vt = null, vtUsed = false;
+  if (osm && (needBld || !dom)) { say('Gebäude und Wald (OpenStreetMap)', 0.9); vt = await vtFetch(a.bbox, crsZone(a.crs), { get, text }).catch(e => { if (/Abgebrochen/.test(String(e && e.message))) throw e; return null; }); }
+  if (vt && needBld && vt.buildings.length) {
+    const gb = a.bbox, gn = dgm.w, gh = dgm.h;
+    let fb = NaN; for (const v of dgm.data) if (isFinite(v) && v > -1000) { fb = v; break; }   // Ersatz, falls eine Zelle ungültig ist
+    const groundAt = (E, N) => { const x = Math.max(0, Math.min(gn - 1, Math.round((E - gb[0])/(gb[2] - gb[0])*(gn - 1)))), y = Math.max(0, Math.min(gh - 1, Math.round((gb[3] - N)/(gb[3] - gb[1])*(gh - 1)))), v = dgm.data[y*gn + x]; return isFinite(v) && v > -1000 ? v : fb; };
+    const ob = vtBuildBld(vt.buildings, groundAt);
+    for (const x of ob.roof) bld.roof.push(x);
+    for (const x of ob.wall) bld.wall.push(x);
+    for (const x of ob.info) bld.info.push(x);
+    for (const i of ob.roofId) bld.roofId.push(i);
+    for (const i of ob.wallId) bld.wallId.push(i);
+    vtUsed = true;
+  }
   say('Bäume', 0.92);
-  // Ohne DOM: Bäume in Waldflächen aus OpenStreetMap (Prompt 229), wenn die Quelle Overpass kennt; ohne Antwort keine Bäume
-  // treeErr (Prompt 258): Der Dienst antwortete nicht. Das Menü sagt es, sonst sieht es aus, als gäbe es dort keine Bäume.
-  let treeErr = false;
-  const woods = !dom && srcs[0].roads && srcs[0].roads.overpass ? await osmWoods(srcs[0].roads, a.bbox, crsZone(a.crs), { text }).catch(e => { if (/Abgebrochen/.test(String(e && e.message))) throw e; treeErr = true; return null; }) : null;
+  // Ohne DOM: Bäume aus OpenStreetMap. Wald und Parks aus den Vektorkacheln, einzelne Bäume und Baumreihen aus Overpass (kleine
+  // Abfrage, kurze Wartezeit). Ohne Vektorkacheln alles über Overpass wie bisher (Prompt 229, 258).
+  // treeErr (Prompt 258): Kein Dienst antwortete. Das Menü sagt es, sonst sieht es aus, als gäbe es dort keine Bäume.
+  let treeErr = false, woods = null;
+  if (!dom && osm) {
+    const more = await osmWoods(srcs[0].roads, a.bbox, crsZone(a.crs), { text }, !!vt).catch(e => { if (/Abgebrochen/.test(String(e && e.message))) throw e; return null; });
+    if (vt) { woods = vt.woods; if (more) woods.points = more.points; vtUsed = vtUsed || woods.length > 0 || woods.parks.length > 0; }
+    else if (more) woods = more;
+    else treeErr = true;
+  }
   const p = rwPack(a, dgm, dom, bld, dop, woods);
   if (treeErr) p.meta.treeErr = true;
   if (opt.far !== false) p.far = await rwFetchFar(a, srcs[0], get, say).catch(() => null);   // Umgebung: ohne sie geht es auch
-  p.meta.attribution = [...new Set(srcs.map(s => s.attribution).filter(Boolean))].join('; ');
+  p.meta.attribution = [...new Set(srcs.map(s => s.attribution).filter(Boolean))].concat(vtUsed ? [VT.attribution] : []).join('; ');
   return p;
 }
 // Quelle je Zelle (RW_CELLS² über dem Gebiet): Land der Zellmitte -> Nummer der Quelle dieses Landes in srcs, sonst -1.
@@ -493,6 +518,34 @@ export function rwSourcesParse(json) {
 // Packen wie die eingebetteten Dateien: Höhen 16 Bit in dm über dem tiefsten Punkt; Gebäude als 16 Bit in dm
 // (Kartenkoordinaten: Mitte = Ursprung, x nach Osten, z nach Süden, y über dem Startplatz), erst Dächer, dann Wände,
 // dahinter je Dreieck die Gebäudenummer und je Gebäude Klasse + 16 x Flachdach; Bäume x, z, Höhe, Kronenradius in dm.
+// Grundrisse aus den Vektorkacheln zu Gebäuden (Prompt 263; Idee aus PR #26): Wände vom Boden bis zur Höhe, flaches Dach.
+// builds: [{ ring: [[E, N]], h, cx, cy }]; groundAt(E, N): Gelände. Ausgabe wie readLod2 (Ecken [E, N, Höhe], je Dreieck die
+// Nummer des Gebäudes). Ring gegen den Uhrzeigersinn, damit die Wände nach außen zeigen. Der Boden liegt am tiefsten Eckpunkt und
+// 1,5 m darunter (Schätzung), damit am Hang keine Lücke klafft. Art: Wohngebäude, Flachdach (echte Dachformen gibt es nur mit LoD2).
+export function vtBuildBld(builds, groundAt) {
+  const bld = { roof: [], wall: [], roofId: [], wallId: [], info: [] };
+  for (const g of builds) {
+    let ring = g.ring;
+    if (ring.length > 3 && ring[0][0] === ring[ring.length - 1][0] && ring[0][1] === ring[ring.length - 1][1]) ring = ring.slice(0, -1);
+    const n = ring.length;
+    if (n < 3) continue;
+    let ar = 0, lo = Infinity;
+    for (let i = 0; i < n; i++) { const p = ring[i], q = ring[(i + 1) % n]; ar += p[0]*q[1] - q[0]*p[1]; }
+    if (Math.abs(ar) < 8) continue;   // unter 4 m²: Rest eines Zuschnitts
+    if (ar < 0) ring = ring.slice().reverse();
+    for (const p of ring) { const v = groundAt(p[0], p[1]); if (v < lo) lo = v; }
+    if (!isFinite(lo)) continue;
+    const base = lo - 1.5, top = lo + g.h, id = bld.info.length, poly = ring.map(p => [p[0], p[1], top]), tris = triangulate(poly);
+    if (!tris.length) continue;
+    for (let i = 0; i < n; i++) {
+      const p = ring[i], q = ring[(i + 1) % n], A = [p[0], p[1], base], B = [q[0], q[1], base], C = [q[0], q[1], top], D = [p[0], p[1], top];
+      bld.wall.push(A, B, C, A, C, D); bld.wallId.push(id, id);
+    }
+    for (const t of tris) { bld.roof.push(poly[t[0]], poly[t[1]], poly[t[2]]); bld.roofId.push(id); }
+    bld.info.push({ fn: '31001_1000', roof: '1000', cx: g.cx, cy: g.cy });
+  }
+  return bld;
+}
 export function rwPack(a, dgm, dom, bld, dop, woods = null) {
   const n = dgm.w;
   let lo = 1e9, hi = -1e9;

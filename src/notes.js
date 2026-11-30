@@ -15,6 +15,8 @@ export const NOTES = [
     'Höhen, Luftbild und Gebäude für weitere Bundesländer',
     'Weltweite Höhen und Satellitenbild als Rückfall',
     'Straßen und Wald aus OpenStreetMap',
+    'Gebäude, Wald und Parks aus OpenStreetMap, wo ein Land keine eigenen Daten liefert',
+    'Bäume in Berlin und Brandenburg aus dem Oberflächenmodell',
     'Zwischenspeicher nach Leistung des Geräts',
     'Karte zur Ortswahl mit Farben je Bundesland']],
   ['Oktober und November 2026: Grundlage', [
@@ -32,7 +34,8 @@ export const CREDITS = [
   ['3D-Mesh NRW (Grafik „Foto 3D“)', 'Digitaler Zwilling NRW, Geobasis NRW, Datenlizenz Deutschland – Zero 2.0'],
   ['Straßen in NRW', 'ALKIS vereinfacht, Geobasis NRW, Datenlizenz Deutschland – Zero 2.0'],
   ['Gewässer und Ortsnamen', 'Basis-DLM: Geobasis NRW (Datenlizenz Deutschland – Zero 2.0) und LGLN Niedersachsen (CC BY 4.0)'],
-  ['Straßen und Wald außerhalb von NRW', '© OpenStreetMap-Mitwirkende, Open Database License (ODbL), Abruf über Overpass'],
+  ['Straßen und einzelne Bäume außerhalb von NRW', '© OpenStreetMap-Mitwirkende, Open Database License (ODbL), Abruf über Overpass'],
+  ['Gebäude, Wald und Parks, wo ein Land keine eigenen liefert', '© OpenStreetMap-Mitwirkende, Open Database License (ODbL); Vektorkacheln von OpenFreeMap im Schema © OpenMapTiles'],
   ['Ortssuche', '© OpenStreetMap-Mitwirkende, Open Database License (ODbL), Suche über Nominatim'],
   ['Satellitenbild, wo ein Luftbild fehlt', 'Enthält veränderte Copernicus-Sentinel-Daten (Sentinel-2), Abruf über Earth Search (Element 84)'],
   ['Grenzen der Bundesländer auf der Karte', '© BKG 2026, Datenlizenz Deutschland – Namensnennung 2.0 (dl-de/by-2-0), vereinfacht']

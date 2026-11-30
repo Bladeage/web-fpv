@@ -194,3 +194,16 @@ Nachtrag 25.11.2026: Der Dienst von Sachsen-Anhalt schickt `Access-Control-Allow
 - Folge: Bäume in Berlin und Brandenburg entstehen wie in NRW aus Oberfläche minus Gelände, ohne OpenStreetMap.
 - Ist die Oberfläche nicht abrufbar, lädt der Ort trotzdem; Bäume kommen dann aus OpenStreetMap.
 - Offen: Oberflächenmodelle der übrigen Länder (Niedersachsen ohne CORS, Rheinland-Pfalz nicht geprüft).
+
+## OpenStreetMap als Vektorkacheln (Prompt 263, 30.11.2026)
+
+- Anlass: Overpass antwortet beim Nutzer oft nicht. Ohne Antwort gab es außerhalb der Länder mit eigenen Daten weder Wald noch Gebäude.
+- Quelle: OpenFreeMap, `https://tiles.openfreemap.org/planet` (Beschreibung mit der Adresse der Kacheln), Schema OpenMapTiles, Stufe 14. Gemessen mit `Origin` unserer Seite: CORS `*`, Kachel Füssen 40 KB in 0,07 s. Fertige Dateien statt Abfragedienst.
+- Code: `src/rwvt.js` (Leser für Mapbox Vector Tile, ohne Bibliothek), `vtBuildBld` in `src/rwload.js`.
+- Gebäude: Ebene `building`, Höhe `render_height`, sonst 8 m (Schätzung). Klötze mit flachem Dach. Nur wo die Quelle kein amtliches LoD2 hat.
+- Wald und Parks: Ebene `landcover` (`class` wood, `subclass` park). Nur wo es kein Oberflächenmodell gibt.
+- Einzelne Bäume und Baumreihen stehen nicht in den Kacheln; sie kommen weiter aus Overpass (kleine Abfrage, ein Spiegel, höchstens 6 s).
+- Straßen kommen weiter aus Overpass. Die Kacheln enthalten auch Straßen (`transportation`); der Umstieg wäre eine eigene Etappe.
+- Lizenz: © OpenStreetMap-Mitwirkende (ODbL); OpenFreeMap; Schema © OpenMapTiles (CC BY). Im Programm unter „Quellen und Lizenzen“.
+- Grenzen: Innenhöfe bleiben geschlossen, Gebäude auf einer Kachelgrenze kommen als zwei Hälften, Lichtungen im Wald bekommen Bäume.
+- Die Farben der Karte bleiben: Grün heißt weiter amtliche Gebäude (LoD2), Gelb Bäume aus OpenStreetMap.
