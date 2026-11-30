@@ -412,8 +412,8 @@ export async function rwFetchArea(a, src, get, text, say = () => {}, opt = {}) {
   }
   // OpenStreetMap als Vektorkacheln (Prompt 263, rwvt.js): Gebäude, wo die Quelle keine eigenen hat (amtliches LoD2 geht vor), und
   // Wald und Parks, wo es kein Oberflächenmodell gibt. Gilt für Quellen, die OpenStreetMap nutzen (alle außer NRW und dem
-  // WMS-Höhendienst). Ohne Antwort: Gebäude fehlen, Wald wie bisher über Overpass.
-  const osm = !wms && !!(srcs[0].roads && srcs[0].roads.overpass), needBld = osm && !jobs.length && !bld.info.length;
+  // WMS-Höhendienst eines lokalen Rechners). Ohne Antwort: Gebäude fehlen, Wald wie bisher über Overpass.
+  const osm = !!(srcs[0].roads && srcs[0].roads.overpass), needBld = osm && !jobs.length && !bld.info.length;   // auch die Welt-Quelle (Länder ohne eigene Quelle, Ausland); der WMS-Höhendienst hat keine Straßen aus OSM
   let vt = null, vtUsed = false;
   if (osm && (needBld || !dom)) { say('Gebäude und Wald (OpenStreetMap)', 0.9); vt = await vtFetch(a.bbox, crsZone(a.crs), { get, text }).catch(e => { if (/Abgebrochen/.test(String(e && e.message))) throw e; return null; }); }
   if (vt && needBld && vt.buildings.length) {
