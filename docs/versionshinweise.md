@@ -19,6 +19,7 @@ Die Version steht im Hauptmenü unten: `Version 1.<Zahl der Änderungen> (Datum)
 - Straßen und Wald aus OpenStreetMap
 - Gebäude, Wald und Parks aus OpenStreetMap, wo ein Land keine eigenen Daten liefert
 - Keine Bäume mehr auf Seen und Flüssen
+- Seen und Flüsse aus OpenStreetMap, wo ein Land keine Gewässer liefert
 - Bäume in Berlin und Brandenburg aus dem Oberflächenmodell
 - Zwischenspeicher nach Leistung des Geräts
 - Karte zur Ortswahl mit Farben je Bundesland

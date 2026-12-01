@@ -26,7 +26,7 @@ export async function wkRun(m, signal, post) {
     if (m.opt.lod2) opt.lod2Cache = { get: RW_STORE.lod2, put: RW_STORE.lod2Put };
     const p = await rwFetchArea(m.a, m.srcs, get, text, (t, f) => post({ id: m.id, say: [t, f] }), opt);
     if (signal.aborted) throw new Error('Abgebrochen');
-    return { out: p, tr: wkTransfer(p.q, p.b16, p.t16, p.dop, p.far && p.far.q, p.far && p.far.dop) };
+    return { out: p, tr: wkTransfer(p.q, p.b16, p.t16, p.dop, p.water, p.far && p.far.q, p.far && p.far.dop) };
   }
   if (m.job === 'far') { const f = await rwFetchFar(m.a, m.src, rwNet(signal).get); return { out: f, tr: wkTransfer(f.q, f.dop) }; }   // Umgebung, die mitwandert
   if (m.job === 'roads') return { out: await rwRoadsFetch(m.r, m.bbox, rwNet(signal)), tr: [] };   // Straßen eines Gebiets (S2)

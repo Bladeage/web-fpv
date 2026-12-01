@@ -121,8 +121,40 @@ export async function vtFetch(bbox, zone, net) {
       const to = f.props.class === 'wood' ? woods : f.props.subclass === 'park' ? woods.parks : null;
       if (to && f.type === 3) vtPolys(f.rings, to, loc);
     }
-    for (const f of t.water || []) if (f.type === 3) vtPolys(f.rings, woods.water, loc);
+    for (const f of t.water || []) if (f.type === 3) {
+      const k = woods.water.length;
+      vtPolys(f.rings, woods.water, loc);
+      if (f.props.intermittent) for (let i = k; i < woods.water.length; i++) woods.water[i].seasonal = true;   // zeitweise trocken
+    }
   }
   if (!got) throw new Error('Vektorkacheln: keine Kachel');
   return { buildings, woods };
+}
+// Wasser-Ebene aus den Gewässern der Vektorkacheln (Nutzer, Prompt 268: am Alpsee kein Wasser, Bayern liefert kein Basis-DLM).
+// Raster wie dlmWater: n x n Zellen über dem Gebiet (Seite size m), Zeile j von Norden, Bit gesetzt = Wasser. polys: Ringe [x, z]
+// relativ zur Gebietsmitte mit holes (Inseln). Jedes Gewässer für sich (gerade-ungerade über Umriss und Löcher), dann zusammen:
+// überlappen Fluss und See, bleibt die Überlappung Wasser. Zeitweise trockene Gewässer (seasonal) zählen nicht.
+export function vtWaterBits(polys, size, n = Math.round(size)) {
+  const cell = size/n, h = size/2, bits = new Uint8Array(Math.ceil(n*n/8));
+  let wet = 0;
+  for (const p of polys) {
+    if (p.seasonal) continue;
+    const rings = [p, ...(p.holes || [])];
+    let z0 = 1e9, z1 = -1e9;
+    for (const [, z] of p) { z0 = Math.min(z0, z); z1 = Math.max(z1, z); }
+    const j0 = Math.max(0, Math.floor((z0 + h)/cell)), j1 = Math.min(n - 1, Math.ceil((z1 + h)/cell));
+    for (let j = j0; j <= j1; j++) {
+      const z = -h + (j + 0.5)*cell, xs = [];
+      for (const r of rings) for (let k = 0; k + 1 < r.length; k++) {
+        const [ax, az] = r[k], [bx, bz] = r[k + 1];
+        if ((az > z) !== (bz > z)) xs.push(ax + (z - az)*(bx - ax)/(bz - az));
+      }
+      xs.sort((a, b) => a - b);
+      for (let k = 0; k + 1 < xs.length; k += 2) {
+        const i0 = Math.max(0, Math.ceil((xs[k] + h)/cell - 0.5)), i1 = Math.min(n - 1, Math.floor((xs[k + 1] + h)/cell - 0.5));
+        for (let i = i0; i <= i1; i++) { const b = j*n + i; if (!(bits[b >> 3] >> (b & 7) & 1)) { bits[b >> 3] |= 1 << (b & 7); wet++; } }
+      }
+    }
+  }
+  return { bits, wet, n, res: cell };
 }

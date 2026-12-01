@@ -200,8 +200,48 @@ test('Prompt 266: keine Bäume auf Seen (Löcher im Wald, Gewässer aus den Vekt
   t = woodTrees(w, 1000);
   assert.ok(t.length > 50 && !t.some(q => Math.abs(q[0]) < 100 && Math.abs(q[1]) < 100), 'See in der Relation frei');
   // Alter Stand mit Wald aus den Vektorkacheln wird neu geladen, Orte mit Oberflächenmodell bleiben
-  assert.equal(RW_DV, 3);
+  assert.ok(RW_DV >= 3);
   assert.equal(rwStale({ meta: { dv: 2, buildings: 221, trees: 2528, attribution: 'Bayern; Gebäude und Wald: © OpenStreetMap-Mitwirkende (ODbL), Kacheln OpenFreeMap' } }), true, 'Füssen Stand 2');
   assert.equal(rwStale({ meta: { dv: 2, buildings: 3097, trees: 1730, attribution: 'Land NRW' } }), false, 'NRW bleibt');
-  assert.equal(rwStale({ meta: { dv: 3, buildings: 221, trees: 2528, attribution: 'OpenFreeMap' } }), false, 'neuer Stand bleibt');
+  assert.equal(rwStale({ meta: { dv: RW_DV, buildings: 221, trees: 2528, attribution: 'OpenFreeMap' } }), false, 'neuer Stand bleibt');
+});
+
+test('Prompt 268: Wasser-Ebene aus den Gewässern der Vektorkacheln, wo das Land kein Basis-DLM liefert', async () => {
+  const { vtWaterBits, VT } = await import('../src/rwvt.js');
+  const { rwFetchArea, rwAreaAt, rwStale, RW_DV } = await import('../src/rwload.js');
+  const { rwExtras } = await import('../src/realworld.js');
+  const { tiff } = await import('./tiffwrite.mjs');
+  const { toUtm } = await import('../src/geo.js');
+  const sq = (x0, z0, x1, z1) => [[x0, z0], [x1, z0], [x1, z1], [x0, z1], [x0, z0]];
+  const at = (w, x, z) => { const i = Math.floor((x + 500)/w.res), j = Math.floor((z + 500)/w.res), b = j*w.n + i; return (w.bits[b >> 3] >> (b & 7) & 1) === 1; };
+  // See mit Insel, Fluss überlappt den See, zeitweise trockener Teich zählt nicht
+  const lake = sq(-200, -100, 200, 300); lake.holes = [sq(-20, 80, 20, 120)];
+  const river = sq(150, -400, 190, 400), pond = sq(-400, -400, -300, -300); pond.seasonal = true;
+  const w = vtWaterBits([lake, river, pond], 1000);
+  assert.equal(w.n, 1000); assert.equal(w.res, 1);
+  assert.ok(at(w, 0, 0) && at(w, -190, 290) && at(w, 170, -390), 'See und Fluss');
+  assert.ok(at(w, 170, 0), 'Überlappung bleibt Wasser');
+  assert.ok(!at(w, 0, 100), 'Insel trocken'); assert.ok(!at(w, -350, -350), 'zeitweise trocken'); assert.ok(!at(w, -300, 0), 'Land');
+  assert.ok(Math.abs(w.wet - (400*400 - 40*40 + 40*800 - 40*400)) < 1200, 'Fläche: ' + w.wet);
+  assert.ok(!at(w, 0, -150) && at(w, 0, -95), 'Norden oben: z nach Süden wie waterAt');
+  // Ganzer Ladeweg wie in Bayern: kein Basis-DLM, Gewässer aus der Kachel; rwExtras behält es ohne Landesdaten
+  const box = (x0, y0, x1, y1) => [[x0, y0], [x1, y0], [x1, y1], [x0, y1]];
+  const tile = new Uint8Array([...vtLayer('landcover', [{ props: { class: 'wood', subclass: 'forest' }, rings: [box(0, 0, 4096, 4096), box(1500, 1500, 2600, 2600).reverse()] }]),
+    ...vtLayer('water', [{ props: { class: 'lake' }, rings: [box(1500, 1500, 2600, 2600)] }])]);
+  const n = 2**14, mid = (fx, fy) => { const lon = (8680 + fx)/n*360 - 180, lat = Math.atan(Math.sinh(Math.PI*(1 - 2*(5725 + fy)/n)))*180/Math.PI; return toUtm(lat, lon, 32); };
+  const [E, N] = mid(0.5, 0.5);
+  const net = { text: async u => { if (u.includes('o/api')) throw new Error('Keine Verbindung'); return JSON.stringify({ tiles: ['https://t/v1/{z}/{x}/{y}.pbf'] }); }, get: async u => { if (!u.endsWith('/14/8680/5725.pbf')) throw new Error('t antwortet 404'); return tile; } };
+  const src = { id: 't', name: 'T', land: 'Bayern', crs: 'EPSG:25832', dgm: { url: 'https://a.test/wcs', coverage: 'dgm' }, roads: { overpass: ['https://o/api'] }, attribution: 'Land' };
+  const dgm = tiff({ levels: [{ w: 32, h: 32, tw: 32, th: 32, vals: () => [800] }], bps: 32, fmt: 3, spp: 1, comp: 1 });
+  VT.tpl = '';
+  const p = await rwFetchArea({ ...rwAreaAt(E, N, src), n: 32, place: 'A' }, src, async u => u.includes('a.test') ? dgm : net.get(u), net.text, () => {}, { far: false });
+  VT.tpl = '';
+  assert.ok(p.water instanceof Uint8Array, 'Wasser-Ebene gebaut');
+  assert.equal(p.meta.water.source, 'OpenStreetMap'); assert.equal(p.meta.water.n, 1000);
+  assert.ok(p.meta.water.area > 170000 && p.meta.water.area < 220000, 'See 1 100 von 4 096 Einheiten der Kachel (etwa 1 650 m), also etwa 440 x 440 m: ' + p.meta.water.area);
+  assert.ok(at(p.water && { bits: p.water, n: 1000, res: 1 }, 0, 0), 'Mitte des Gebiets ist See');
+  assert.equal(p.meta.dv, RW_DV); assert.equal(rwStale(p), false);
+  const x = await rwExtras(p, src, null);
+  assert.equal(x.water, p.water, 'ohne Landesdaten bleibt das Wasser aus OpenStreetMap');
+  assert.equal(rwStale({ meta: { dv: 3, buildings: 221, trees: 2528, attribution: 'Bayern; Kacheln OpenFreeMap' } }), true, 'Füssen Stand 3: ohne Wasser, neu laden');
 });
