@@ -193,24 +193,28 @@ export function findTrees(dgm, dom, roofs, n, bbox) {
 // Punkte bleiben (junge Bäume). Schwellen geschätzt und an Attendorn geprüft (5 Leiterseile, 419 von 1 774 Punkten, sonst keiner).
 export const RW_WIRE = { minH: 10, fill: 0.12, near: 3, need: 6, drop: 6, rounds: 8, pairs: 6000 };
 // Bäume in Waldflächen (Prompt 229): Raster 12 m mit Versatz, Höhe 14 bis 24 m, Krone 0,3 x Höhe (Schätzung: Mischwald). polys: Ringe [x, z]
+// Löcher und Wasser (Nutzer, Prompt 266: Bäume auf dem Alpsee): Ein Ring kann holes tragen (Seen, Lichtungen); dort kein Baum.
+// polys.water: Gewässer (Ringe mit holes für Inseln); dort steht kein Baum, auch kein Park und kein einzelner Baum aus OSM.
 export function woodTrees(polys, size) {
-  const out = [], h = size/2, P = polys.filter(r => r.length > 2).map(r => [r, ...r.reduce((b, [x, z]) => [Math.min(b[0], x), Math.max(b[1], x), Math.min(b[2], z), Math.max(b[3], z)], [1e9, -1e9, 1e9, -1e9])]);
+  const out = [], h = size/2;
   const inP = (x, z, r) => { let c = false; for (let i = 0, k = r.length - 1; i < r.length; k = i++) if ((r[i][1] > z) !== (r[k][1] > z) && x < r[k][0] + (z - r[k][1])*(r[i][0] - r[k][0])/(r[i][1] - r[k][1])) c = !c; return c; };
+  const prep = L => (L || []).filter(r => r.length > 2).map(r => ({ r, b: r.reduce((b, [x, z]) => [Math.min(b[0], x), Math.max(b[1], x), Math.min(b[2], z), Math.max(b[3], z)], [1e9, -1e9, 1e9, -1e9]), holes: prep(r.holes) }));
+  const hit = (x, z, P) => P.some(e => x >= e.b[0] && x <= e.b[1] && z >= e.b[2] && z <= e.b[3] && inP(x, z, e.r) && !hit(x, z, e.holes));
+  const P = prep(polys), K = prep(polys.parks), W = prep(polys.water), dry = (x, z) => !W.length || !hit(x, z, W);
   let s = 7;
   const rnd = () => (s = s*16807 % 2147483647)/2147483647;
   for (let z = 6 - h; z < h; z += 12) for (let x = 6 - h; x < h; x += 12) {
     const px = x + (rnd() - 0.5)*8, pz = z + (rnd() - 0.5)*8, ht = 14 + rnd()*10;
-    if (P.some(([r, x0, x1, z0, z1]) => px >= x0 && px <= x1 && pz >= z0 && pz <= z1 && inP(px, pz, r))) out.push([px, pz, ht, Math.min(5, ht*0.3)]);
+    if (hit(px, pz, P) && dry(px, pz)) out.push([px, pz, ht, Math.min(5, ht*0.3)]);
   }
   // Parks (Prompt 258): lockerer Bestand, Raster 26 m, Höhe 10 bis 20 m (Schätzung: Wiese mit Baumgruppen, etwa ein Fünftel vom Wald)
-  const K = (polys.parks || []).filter(r => r.length > 2).map(r => [r, ...r.reduce((b, [x, z]) => [Math.min(b[0], x), Math.max(b[1], x), Math.min(b[2], z), Math.max(b[3], z)], [1e9, -1e9, 1e9, -1e9])]);
   if (K.length) for (let z = 13 - h; z < h; z += 26) for (let x = 13 - h; x < h; x += 26) {
     const px = x + (rnd() - 0.5)*18, pz = z + (rnd() - 0.5)*18, ht = 10 + rnd()*10;
-    if (K.some(([r, x0, x1, z0, z1]) => px >= x0 && px <= x1 && pz >= z0 && pz <= z1 && inP(px, pz, r))) out.push([px, pz, ht, Math.min(5, ht*0.3)]);
+    if (hit(px, pz, K) && dry(px, pz)) out.push([px, pz, ht, Math.min(5, ht*0.3)]);
   }
   // Einzelne Bäume und Baumreihen: echte Orte aus OpenStreetMap. Höhe 9 bis 16 m, Krone 0,35 x Höhe (Schätzung: Straßenbaum; die Höhe
   // steht in OSM nur selten). Höchstens 8 000 je Gebiet (Schätzung, damit das Bild flüssig bleibt).
-  for (const [px, pz] of (polys.points || []).slice(0, 8000)) if (Math.abs(px) < h && Math.abs(pz) < h) { const ht = 9 + rnd()*7; out.push([px, pz, ht, Math.min(5, ht*0.35)]); }
+  for (const [px, pz] of (polys.points || []).slice(0, 8000)) if (Math.abs(px) < h && Math.abs(pz) < h && dry(px, pz)) { const ht = 9 + rnd()*7; out.push([px, pz, ht, Math.min(5, ht*0.35)]); }
   return out;
 }
 export function dropWires(trees, nd, n, cell) {
@@ -548,10 +552,11 @@ export function vtBuildBld(builds, groundAt) {
 }
 // Stand der Daten (Nutzer, Prompt 265: in Bayern weiter keine Bäume und Gebäude). Gespeicherte Orte und Kacheln kamen bisher immer
 // aus dem Browser-Speicher, auch wenn das Programm inzwischen mehr laden kann. dv steigt, wenn neue Daten dazukommen (2: Gebäude, Wald
-// und Parks aus den Vektorkacheln, Bäume aus dem Oberflächenmodell Brandenburg). rwStale: alter Stand ohne Gebäude oder ohne Bäume,
-// lohnt neu zu laden. Orte mit beidem (etwa NRW) bleiben im Speicher, damit nicht alles neu geladen wird.
-export const RW_DV = 2;
-export const rwStale = r => !!(r && r.meta) && (r.meta.dv || 0) < RW_DV && (!r.meta.buildings || !r.meta.trees);
+// und Parks aus den Vektorkacheln, Bäume aus dem Oberflächenmodell Brandenburg; 3: Wald mit Löchern, kein Baum im Wasser, Prompt 266).
+// rwStale: alter Stand ohne Gebäude oder ohne Bäume, lohnt neu zu laden. Dazu Orte vor Stand 3 mit Wald aus den Vektorkacheln
+// (Quelle OpenFreeMap): dort standen Bäume auf Seen. Orte mit Bäumen aus dem Oberflächenmodell (etwa NRW) bleiben im Speicher.
+export const RW_DV = 3;
+export const rwStale = r => !!(r && r.meta) && (r.meta.dv || 0) < RW_DV && (!r.meta.buildings || !r.meta.trees || (r.meta.dv || 0) === 2 && /OpenFreeMap/.test(r.meta.attribution || ''));
 export function rwPack(a, dgm, dom, bld, dop, woods = null) {
   const n = dgm.w;
   let lo = 1e9, hi = -1e9;
