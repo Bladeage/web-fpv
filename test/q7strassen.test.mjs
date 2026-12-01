@@ -149,3 +149,59 @@ test('Prompt 263: Gebäude, Wald und Parks aus Vektorkacheln (ohne Overpass)', a
   assert.equal(p.meta.treeErr, undefined, 'Wald kam, auch ohne Overpass'); assert.match(p.meta.attribution, /Land; .*OpenFreeMap/);
   VT.tpl = '';
 });
+
+test('Prompt 266: keine Bäume auf Seen (Löcher im Wald, Gewässer aus den Vektorkacheln, Löcher in Relationen)', async () => {
+  const { vtFetch, VT } = await import('../src/rwvt.js');
+  const { woodTrees, rwStale, RW_DV } = await import('../src/rwload.js');
+  const { osmWoods } = await import('../src/rwroads.js');
+  const { toUtm } = await import('../src/geo.js');
+  const sq = (x0, z0, x1, z1) => [[x0, z0], [x1, z0], [x1, z1], [x0, z1], [x0, z0]];
+  const inBox = (t, b) => t[0] > b[0] && t[0] < b[2] && t[1] > b[1] && t[1] < b[3];
+  // woodTrees: Wald mit See als Loch, darin eine Insel als eigener Wald; Gewässer sperrt auch Park und einzelne Bäume
+  const wood = sq(-400, -400, 400, 400); wood.holes = [sq(-200, -200, 200, 200)];
+  const polys = [wood, sq(-50, -50, 50, 50)];
+  polys.parks = [sq(250, 250, 450, 450)]; polys.points = [[300, -300], [0, 300]];
+  let t = woodTrees(polys, 1000);
+  assert.ok(!t.some(q => inBox(q, [-195, -195, -55, 195]) || inBox(q, [55, -195, 195, 195])), 'kein Baum im See');
+  assert.ok(t.some(q => inBox(q, [-45, -45, 45, 45])), 'Insel hat Wald');
+  assert.ok(t.some(q => inBox(q, [205, -395, 395, -205])), 'Wald am Ufer bleibt');
+  const water = sq(250, -450, 450, -150); water.holes = [sq(330, -370, 370, -330)];
+  polys.water = [water, sq(-20, 280, 20, 320)];
+  t = woodTrees(polys, 1000);
+  assert.ok(!t.some(q => inBox(q, [255, -445, 445, -155]) && !inBox(q, [330, -370, 370, -330])), 'Gewässer ohne Bäume');
+  assert.ok(!t.some(q => Math.abs(q[0] - 300) < 0.01 && Math.abs(q[1] + 300) < 0.01), 'einzelner Baum im Wasser fällt weg');
+  assert.ok(!t.some(q => Math.abs(q[0]) < 0.01 && Math.abs(q[1] - 300) < 0.01), 'auch der zweite im kleinen Teich');
+  assert.ok(t.some(q => inBox(q, [250, 250, 450, 450])), 'Park an Land bleibt');
+  // Vektorkachel: Wald mit Loch (gegen den Uhrzeigersinn), Gewässer als eigene Ebene. Rand 15 m im Vergleich: die Kachel liegt in
+  // UTM um etwa 1,3° gedreht (Meridiankonvergenz), die Ecken des Lochs weichen bis 10 m vom Rechteck ab
+  const box = (x0, y0, x1, y1) => [[x0, y0], [x1, y0], [x1, y1], [x0, y1]];
+  const tile = new Uint8Array([...vtLayer('landcover', [{ props: { class: 'wood', subclass: 'forest' }, rings: [box(0, 0, 4096, 4096), box(1000, 1000, 3000, 3000).reverse()] }]),
+    ...vtLayer('water', [{ props: { class: 'lake' }, rings: [box(3200, 3200, 3800, 3800)] }])]);
+  const n = 2**14, mid = (fx, fy) => { const lon = (8680 + fx)/n*360 - 180, lat = Math.atan(Math.sinh(Math.PI*(1 - 2*(5725 + fy)/n)))*180/Math.PI; return toUtm(lat, lon, 32); };
+  const [E, N] = mid(0.5, 0.5), bb = [E - 500, N - 500, E + 500, N + 500];
+  VT.tpl = '';
+  const net = { text: async () => JSON.stringify({ tiles: ['https://t/v1/{z}/{x}/{y}.pbf'] }), get: async u => { if (!u.endsWith('/14/8680/5725.pbf')) throw new Error('t antwortet 404'); return tile; } };
+  const r = await vtFetch(bb, 32, net);
+  VT.tpl = '';
+  assert.equal(r.woods.length, 1); assert.equal(r.woods[0].holes.length, 1, 'Loch gelesen'); assert.equal(r.woods.water.length, 1, 'Gewässer gelesen');
+  const loc = (fx, fy) => { const q = mid(fx, fy); return [q[0] - E, N - q[1]]; };
+  const [a0, b0] = loc(1000/4096, 1000/4096), [a1, b1] = loc(3000/4096, 3000/4096), [w0, v0] = loc(3200/4096, 3200/4096), [w1, v1] = loc(3800/4096, 3800/4096);
+  t = woodTrees(r.woods, 1000);
+  assert.ok(t.length > 100, 'Wald rundherum: ' + t.length);
+  assert.ok(!t.some(q => inBox(q, [a0 + 15, b0 + 15, a1 - 15, b1 - 15])), 'Loch frei');
+  assert.ok(!t.some(q => inBox(q, [w0 + 15, v0 + 15, w1 - 15, v1 - 15])), 'Gewässer frei');
+  // Overpass: Relation mit See als inner
+  const g = (la, lo) => ({ lat: la, lon: lo }), c = [47.55, 10.70], d = 0.004;
+  const ring4 = s => [g(c[0] - s, c[1] - s), g(c[0] - s, c[1] + s), g(c[0] + s, c[1] + s), g(c[0] + s, c[1] - s), g(c[0] - s, c[1] - s)];
+  const [Eo, No] = toUtm(c[0], c[1], 32), bo = [Eo - 500, No - 500, Eo + 500, No + 500];
+  const j = { elements: [{ type: 'relation', tags: { landuse: 'forest' }, members: [{ role: 'outer', geometry: ring4(d) }, { role: 'inner', geometry: ring4(d/2) }] }] };
+  const w = await osmWoods({ overpass: ['https://o2/api'] }, bo, 32, { text: async () => JSON.stringify(j) });
+  assert.equal(w.length, 1); assert.equal(w[0].holes.length, 1, 'inner als Loch');
+  t = woodTrees(w, 1000);
+  assert.ok(t.length > 50 && !t.some(q => Math.abs(q[0]) < 100 && Math.abs(q[1]) < 100), 'See in der Relation frei');
+  // Alter Stand mit Wald aus den Vektorkacheln wird neu geladen, Orte mit Oberflächenmodell bleiben
+  assert.equal(RW_DV, 3);
+  assert.equal(rwStale({ meta: { dv: 2, buildings: 221, trees: 2528, attribution: 'Bayern; Gebäude und Wald: © OpenStreetMap-Mitwirkende (ODbL), Kacheln OpenFreeMap' } }), true, 'Füssen Stand 2');
+  assert.equal(rwStale({ meta: { dv: 2, buildings: 3097, trees: 1730, attribution: 'Land NRW' } }), false, 'NRW bleibt');
+  assert.equal(rwStale({ meta: { dv: 3, buildings: 221, trees: 2528, attribution: 'OpenFreeMap' } }), false, 'neuer Stand bleibt');
+});

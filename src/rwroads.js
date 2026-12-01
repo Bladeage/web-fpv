@@ -256,19 +256,25 @@ export async function osmWoods(r, bbox, zone, net, light = false) {
     const to = tg.leisure === 'park' ? out.parks : out;
     if (el.geometry) to.push(ring(el.geometry));
     // Relation: der Umriss besteht oft aus mehreren Teilstücken. An gleichen Endpunkten zu Ringen zusammensetzen (Prüfung Geo Nr. 8);
-    // vorher wurde jedes Teilstück ein eigener „Ring“ und der Wald blieb leer. Löcher (inner) bleiben unbeachtet.
-    const open = (el.members || []).filter(m => m.role === 'outer' && m.geometry).map(m => m.geometry.filter(p => p)).filter(g => g.length > 1);
-    while (open.length) {
-      let c = open.pop().slice();
-      for (let grew = true; grew && osmKey(c[0]) !== osmKey(c[c.length - 1]);) {
-        grew = false;
-        for (let i = 0; i < open.length; i++) {
-          const g = open[i], e = osmKey(c[c.length - 1]), f = osmKey(g[0]) === e, l = osmKey(g[g.length - 1]) === e;
-          if (f || l) { c = c.concat((f ? g : g.slice().reverse()).slice(1)); open.splice(i, 1); grew = true; break; }
+    // vorher wurde jedes Teilstück ein eigener „Ring“ und der Wald blieb leer. Löcher (inner, Prompt 266: Seen im Wald) hängen als
+    // holes an jedem äußeren Ring der Relation; woodTrees setzt dort keinen Baum.
+    const join = role => {
+      const open = (el.members || []).filter(m => m.role === role && m.geometry).map(m => m.geometry.filter(p => p)).filter(g => g.length > 1), rings = [];
+      while (open.length) {
+        let c = open.pop().slice();
+        for (let grew = true; grew && osmKey(c[0]) !== osmKey(c[c.length - 1]);) {
+          grew = false;
+          for (let i = 0; i < open.length; i++) {
+            const g = open[i], e = osmKey(c[c.length - 1]), f = osmKey(g[0]) === e, l = osmKey(g[g.length - 1]) === e;
+            if (f || l) { c = c.concat((f ? g : g.slice().reverse()).slice(1)); open.splice(i, 1); grew = true; break; }
+          }
         }
+        rings.push(ring(c));
       }
-      to.push(ring(c));
-    }
+      return rings;
+    };
+    const holes = join('inner');
+    for (const o of join('outer')) { o.holes = holes; to.push(o); }
   }
   return out;
 }

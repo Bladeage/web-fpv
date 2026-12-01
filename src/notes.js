@@ -16,6 +16,7 @@ export const NOTES = [
     'Weltweite Höhen und Satellitenbild als Rückfall',
     'Straßen und Wald aus OpenStreetMap',
     'Gebäude, Wald und Parks aus OpenStreetMap, wo ein Land keine eigenen Daten liefert',
+    'Keine Bäume mehr auf Seen und Flüssen',
     'Bäume in Berlin und Brandenburg aus dem Oberflächenmodell',
     'Zwischenspeicher nach Leistung des Geräts',
     'Karte zur Ortswahl mit Farben je Bundesland']],

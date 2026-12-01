@@ -2,7 +2,8 @@
    Quelle: OpenFreeMap, öffentliche Kacheln im Schema OpenMapTiles (Mapbox Vector Tile, Protobuf), Stufe 14, etwa 1,6 km je Kachel
    bei 48° Breite. Gemessen 30.11.2026 mit Origin unserer Seite: CORS *, eine Kachel 40 KB in 0,07 s. Anders als Overpass ist das
    kein Abfragedienst, sondern fertige Dateien: antwortet schnell und fällt nicht wegen Last aus.
-   Genutzt: Gebäude (Ebene building, Höhe render_height), Wald (landcover, class wood), Parks (landcover, subclass park).
+   Genutzt: Gebäude (Ebene building, Höhe render_height), Wald (landcover, class wood), Parks (landcover, subclass park), Gewässer
+   (Ebene water, alle Klassen) als Sperrfläche für Bäume.
    Nicht enthalten: einzelne Bäume und Baumreihen; die kommen weiter aus Overpass, wenn der Dienst antwortet. */
 import { toUtm } from './geo.js';
 import { geoBoxOf } from './rwwms.js';
@@ -72,24 +73,38 @@ export function vtDecode(u8, want) {
 }
 // Fläche eines Rings in Kachel-Koordinaten (y nach Süden): außen positiv, Löcher negativ (Vorgabe des Formats)
 const vtArea = r => { let a = 0; for (let i = 0; i + 1 < r.length; i++) a += r[i][0]*r[i + 1][1] - r[i + 1][0]*r[i][1]; return a/2; };
+// Flächen einer Kachel in Ringe mit Löchern (Nutzer, Prompt 266: Bäume auf dem Alpsee bei Füssen). Im Format folgt auf jeden äußeren
+// Ring die Liste seiner Löcher. Gemessen 01.12.2026, Kachel 14/8680/5777: der Wald um Alpsee und Schwansee ist eine Fläche mit
+// 7 Löchern (die Seen); ohne Löcher stand dort Wald. Rückgabe in to: Ring mit holes (Ringe), umgerechnet mit loc.
+function vtPolys(rings, to, loc) {
+  let last = null;
+  for (const r of rings) {
+    if (r.length < 4) continue;
+    const a = vtArea(r);
+    if (a > 0) { last = r.map(loc); last.holes = []; to.push(last); }
+    else if (a < 0 && last) last.holes.push(r.map(loc));
+  }
+}
 // Gebäude, Wald und Parks eines Gebiets. bbox in UTM der Zone. net: { get, text } wie rwNet.
 // buildings: [{ ring: [[E, N]], h, cx, cy }] in UTM; nur Gebäude, deren Mitte in der Kachel und im Gebiet liegt (der Rand der
 // Kacheln überlappt, sonst stünden sie doppelt). Ein Gebäude auf einer Kachelgrenze kommt als zwei Hälften. Innenhöfe bleiben zu.
-// woods: Ringe [x, z] relativ zur Gebietsmitte (x Ost, z Süd) wie osmWoods, daran parks; nur äußere Ringe (Lichtungen bleiben Wald).
+// woods: Ringe [x, z] relativ zur Gebietsmitte (x Ost, z Süd) wie osmWoods, je Ring holes (Seen, Lichtungen), daran parks und
+// water (Gewässer, ebenfalls mit holes für Inseln). Bäume stehen nie im Wasser (woodTrees).
 export async function vtFetch(bbox, zone, net) {
   if (!VT.tpl) { const j = JSON.parse(await net.text(VT.json)); if (!j || !j.tiles || !j.tiles[0]) throw new Error('Vektorkacheln: Beschreibung ohne Adresse'); VT.tpl = j.tiles[0]; }
   const g = geoBoxOf(bbox, zone), n = 2**VT.z, ec = (bbox[0] + bbox[2])/2, nc = (bbox[1] + bbox[3])/2;
   const tx = lon => (lon + 180)/360*n, ty = lat => (1 - Math.asinh(Math.tan(lat*Math.PI/180))/Math.PI)/2*n;
   const x0 = Math.floor(tx(g.minLon)), x1 = Math.floor(tx(g.maxLon)), y0 = Math.floor(ty(g.maxLat)), y1 = Math.floor(ty(g.minLat));
   const woods = [], buildings = [];
-  woods.parks = []; woods.points = [];
+  woods.parks = []; woods.points = []; woods.water = [];
   let got = 0;
   for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) {
     const u = VT.tpl.replace('{z}', VT.z).replace('{x}', x).replace('{y}', y);
     let t;
-    try { t = vtDecode(await net.get(u), ['building', 'landcover']); got++; }
+    try { t = vtDecode(await net.get(u), ['building', 'landcover', 'water']); got++; }
     catch (e) { if (/Abgebrochen/.test(String(e && e.message))) throw e; if (/ 404$/.test(String(e && e.message))) { got++; continue; } throw e; }   // 404: Kachel ohne Inhalt (Meer)
     const utm = ([fx, fy]) => { const lon = (x + fx)/n*360 - 180, lat = Math.atan(Math.sinh(Math.PI*(1 - 2*(y + fy)/n)))*180/Math.PI; return toUtm(lat, lon, zone); };
+    const loc = p => { const q = utm(p); return [q[0] - ec, nc - q[1]]; };
     for (const f of t.building || []) {
       if (f.type !== 3 || f.props.hide_3d) continue;
       const h = Math.min(300, Math.max(2.5, +f.props.render_height || VT.h));
@@ -104,9 +119,9 @@ export async function vtFetch(bbox, zone, net) {
     }
     for (const f of t.landcover || []) {
       const to = f.props.class === 'wood' ? woods : f.props.subclass === 'park' ? woods.parks : null;
-      if (!to || f.type !== 3) continue;
-      for (const r of f.rings) if (r.length >= 4 && vtArea(r) > 0) to.push(r.map(p => { const q = utm(p); return [q[0] - ec, nc - q[1]]; }));
+      if (to && f.type === 3) vtPolys(f.rings, to, loc);
     }
+    for (const f of t.water || []) if (f.type === 3) vtPolys(f.rings, woods.water, loc);
   }
   if (!got) throw new Error('Vektorkacheln: keine Kachel');
   return { buildings, woods };
