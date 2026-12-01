@@ -546,6 +546,12 @@ export function vtBuildBld(builds, groundAt) {
   }
   return bld;
 }
+// Stand der Daten (Nutzer, Prompt 265: in Bayern weiter keine Bäume und Gebäude). Gespeicherte Orte und Kacheln kamen bisher immer
+// aus dem Browser-Speicher, auch wenn das Programm inzwischen mehr laden kann. dv steigt, wenn neue Daten dazukommen (2: Gebäude, Wald
+// und Parks aus den Vektorkacheln, Bäume aus dem Oberflächenmodell Brandenburg). rwStale: alter Stand ohne Gebäude oder ohne Bäume,
+// lohnt neu zu laden. Orte mit beidem (etwa NRW) bleiben im Speicher, damit nicht alles neu geladen wird.
+export const RW_DV = 2;
+export const rwStale = r => !!(r && r.meta) && (r.meta.dv || 0) < RW_DV && (!r.meta.buildings || !r.meta.trees);
 export function rwPack(a, dgm, dom, bld, dop, woods = null) {
   const n = dgm.w;
   let lo = 1e9, hi = -1e9;
@@ -560,7 +566,7 @@ export function rwPack(a, dgm, dom, bld, dop, woods = null) {
   // Start nicht in Gebäuden; ganz ohne freie Stelle (geschlossene Bebauung im ganzen Gebiet) zur Not wie früher, ohne Maske
   const st = findStart(dgm.data, n, a.bbox, near, roofMask(bld.roof, n, a.bbox, 0)) || findStart(dgm.data, n, a.bbox, near), cell = (a.bbox[2] - a.bbox[0])/n, half = (a.bbox[2] - a.bbox[0])/2;
   const home = [(st.i + 0.5)*cell - half, (st.j + 0.5)*cell - half];
-  const meta = { name: a.name, place: a.place, crs: a.crs, bbox: a.bbox, n, hMin: lo, hMax: hi, hScale: 0.1,
+  const meta = { dv: RW_DV, name: a.name, place: a.place, crs: a.crs, bbox: a.bbox, n, hMin: lo, hMax: hi, hScale: 0.1,
     home: home.map(v => +v.toFixed(1)), hHome: +dgm.data[st.j*n + st.i].toFixed(2), startSpan: +st.s.toFixed(2), startV: 2, attribution: a.attribution };
   const ec = (a.bbox[0] + a.bbox[2])/2, nc = (a.bbox[1] + a.bbox[3])/2, hHome = meta.hHome;
   const pts = bld.roof.concat(bld.wall), ids = bld.roofId.concat(bld.wallId), nb = bld.info.length;

@@ -4,7 +4,7 @@
    Außerhalb des Gebiets setzt sich die Randhöhe fort. Im normalen Modus (rw.on = false): Boden flach bei y = 0. */
 import { clamp, ptTriDist } from './math.js';
 import { fromUtm, toUtm, inflateBytes } from './geo.js';
-import { RW_SOURCES, rwSourceAt, rwAreaAt, rwFetchArea, rwFetchFar, rwCellSources, rwFixStart, RW_FAR, crsZone } from './rwload.js';
+import { RW_SOURCES, rwSourceAt, rwAreaAt, rwFetchArea, rwFetchFar, rwCellSources, rwFixStart, RW_FAR, crsZone, rwStale } from './rwload.js';
 import { s2Photo, S2 } from './rws2.js';
 import { wmsPhotoOf, wmsFetchPhoto } from './rwwms.js';
 import { deLandAt, deMap, deLandBox } from './demap.js';
@@ -262,7 +262,8 @@ async function rwLoadLive0(lat, lon, say, signal, mergeImg, store, po) {
   const { srcs, area: a } = plan, key = rwAreaKey(lat, lon, srcs), landStore = store;
   if (srcs[0].store === false) store = null;   // Quelle darf nicht gespeichert werden (Lizenz): nur Arbeitsspeicher
   const saved = store ? await store.get(key) : null;
-  if (saved && saved.meta) {   // schon gespeichert: ohne Netz, sofort
+  // schon gespeichert: ohne Netz, sofort. Alter Stand ohne Gebäude oder Bäume (rwStale, Prompt 265): neu laden, ohne Netz der alte.
+  const openSaved = async () => {
     say('aus dem Speicher', 0.5);
     const moved = rwFixStart(saved);   // gespeichert vor dem Fix „Start nicht im Gebäude“
     const x = saved.water || saved.features ? { water: saved.water, features: saved.features } : await rwExtras(saved, srcs[0], store);
@@ -282,10 +283,13 @@ async function rwLoadLive0(lat, lon, say, signal, mergeImg, store, po) {
     if ((x.water && !saved.water) || moved || far) rw.stored = await store.put(key, { ...saved, ...x });   // Landesdaten oder Umgebung kamen später dazu oder Start neu
     rw.liveAt = [lat, lon]; rw.liveSrcs = srcs.map(s => s.name); rw.fromStore = true; rw.liveDlm = !!srcs[0].dlm;
     return rw;
-  }
+  };
+  if (saved && saved.meta && !rwStale(saved)) return openSaved();
   if (plan.skipped.length) say('Hinweis: ' + plan.skipped.map(s => s.name).join(', ') + ' nutzt ein anderes Koordinatensystem und bleibt außen vor', 0);
   const opt = srcs.length > 1 ? { cells: rwCellSources(a, srcs, plan.toLand), mergeImg } : {};
-  const p = await rwFetch(a, srcs, say, signal, opt, store);
+  let p;
+  try { p = await rwFetch(a, srcs, say, signal, opt, store); }
+  catch (e) { if (saved && saved.meta && !(signal && signal.aborted)) return openSaved(); throw e; }   // neu laden ging nicht: alter Stand
   if (signal && signal.aborted) throw new Error('Abgebrochen');   // etwa während des Zusammensetzens der Luftbilder
   // Gewässer und Ortsnamen: Landesdaten beim ersten Ort automatisch (Nutzer, Prompt 121); schon vorhandene nicht noch einmal
   if (store && store.landHas && srcs[0].dlm && !await rwLandHas(srcs[0], store))
@@ -957,15 +961,18 @@ export async function rwLoadTile(i, j, store, say = () => {}, signal) {
   const a = { bbox: [ec - S/2, nc - S/2, ec + S/2, nc + S/2], crs: m.crs, startNear: [ec, nc], name: 'kachel', place: lat.toFixed(5) + ', ' + lon.toFixed(5), attribution: '', dopN: RW_STREAM.dop };
   const key = rwAreaKey(lat, lon, srcs) + '|kachel';
   // schon geladen? als Kachel oder als gespeicherter Ort an genau dieser Stelle (der hat sogar das schärfere Luftbild)
-  let p = store ? (await store.get(key)) || (await store.get(rwAreaKey(lat, lon, srcs))) : null, x = {}, rec = null;
-  if (p && p.meta) {
+  let p = store ? (await store.get(key)) || (await store.get(rwAreaKey(lat, lon, srcs))) : null, x = {}, rec = null, old = null;
+  if (rwStale(p)) { old = p; p = null; }   // alter Stand ohne Gebäude oder Bäume (Prompt 265): neu laden, ohne Netz den alten nehmen
+  if (!p && old) { try { p = await rwFetch(a, srcs, say, signal, { far: false, async: true, ...(srcs.length > 1 ? { cells: rwCellSources(a, srcs, plan.toLand) } : {}) }, store); } catch (e) { if (signal && signal.aborted) throw e; p = old; } if (p !== old) p.fresh = true; }
+  if (p && p.meta && !p.fresh) {
     x = p.water || p.features ? { water: p.water, features: p.features } : await rwExtras(p, srcs[0], store);
     if (p.tile && store.touch) store.touch(key);   // wieder genutzt: bleibt länger im Zwischenspeicher
   }
   else {
     const opt = { far: false, async: true };
     if (srcs.length > 1) opt.cells = rwCellSources(a, srcs, plan.toLand);
-    p = await rwFetch(a, srcs, say, signal, opt, store);
+    if (!p) p = await rwFetch(a, srcs, say, signal, opt, store);
+    delete p.fresh;
     if (signal && signal.aborted) throw new Error('Abgebrochen');
     const wms = srcs[0].kind === 'wms';   // Luftbild des Höhendienstes, sonst Sentinel-2 (Q4), beim Höhendienst sonst Relief
     if (!p.dop) p.dop = (wms ? await rwWmsPhoto(srcs[0], a.bbox, a.crs, RW_WMS_IMG.tile, rwNet(signal).get).catch(() => null) : null) || await s2Try(a.bbox, a.crs, RW_S2.tile, signal) || (wms ? rwShadeImage(p.meta, p.q) : null);

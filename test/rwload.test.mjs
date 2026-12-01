@@ -258,3 +258,15 @@ test('Karte: Stufe je Land (Prompt 256): grau, rot, gelb, grün, blau; gesperrte
   assert.equal(rwLandLevel({ dgm: {}, dop: {} }), 1, 'nur Luftbild und Höhe: rot');
   assert.equal(rwLandLevel({ dgm: null, dop: null }), 0);
 });
+
+test('Alter Stand im Speicher (Prompt 265): ohne Gebäude oder Bäume neu laden, vollständige Orte behalten', async () => {
+  const { rwStale, RW_DV } = await import('../src/rwload.js');
+  assert.equal(rwStale({ meta: { buildings: 0, trees: 0 } }), true, 'Bayern vorher: leer');
+  assert.equal(rwStale({ meta: { buildings: 548, trees: 0 } }), true, 'Berlin vorher: ohne Bäume');
+  assert.equal(rwStale({ meta: { buildings: 3097, trees: 1730 } }), false, 'NRW: bleibt');
+  assert.equal(rwStale({ meta: { dv: RW_DV, buildings: 0, trees: 0 } }), false, 'neuer Stand ohne Daten (Meer): bleibt');
+  assert.equal(rwStale(null), false); assert.equal(rwStale({}), false);
+  const n = 32, A = { ...rwAreaAt(305000, 5604000, srcA), n, place: 'A' };
+  const p = await rwFetchArea(A, srcA, async u => u.includes('wcs') ? makeTiff(n, 450) : new Uint8Array([0xff, 0xd8]), async () => null, () => {}, { far: false });
+  assert.equal(p.meta.dv, RW_DV, 'neu geladene Orte tragen den Stand');
+});
