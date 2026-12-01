@@ -4,7 +4,7 @@
 import { readTiff, readTiffAsync, readLod2, readLod2Async, cogOpen, cogWindow, zipGet, gridTo, gridMask, fromUtm, triangulate } from './geo.js';
 import { wmsFetchHeights, wmsFill } from './rwwms.js';
 import { osmWoods } from './rwroads.js';
-import { vtFetch, VT } from './rwvt.js';
+import { vtFetch, VT, vtWaterBits } from './rwvt.js';
 
 // Voreingestellte Quellen. NRW: Geobasis NRW, Datenlizenz Deutschland – Zero 2.0 (jede Nutzung ohne Bedingungen).
 // Gebiet als Rechteck in UTM (grob, mit Rand); an Grenzen entscheidet später die Reihenfolge der Quellen (L3).
@@ -419,7 +419,8 @@ export async function rwFetchArea(a, src, get, text, say = () => {}, opt = {}) {
   // WMS-Höhendienst eines lokalen Rechners). Ohne Antwort: Gebäude fehlen, Wald wie bisher über Overpass.
   const osm = !!(srcs[0].roads && srcs[0].roads.overpass), needBld = osm && !jobs.length && !bld.info.length;   // auch die Welt-Quelle (Länder ohne eigene Quelle, Ausland); der WMS-Höhendienst hat keine Straßen aus OSM
   let vt = null, vtUsed = false;
-  if (osm && (needBld || !dom)) { say('Gebäude und Wald (OpenStreetMap)', 0.9); vt = await vtFetch(a.bbox, crsZone(a.crs), { get, text }).catch(e => { if (/Abgebrochen/.test(String(e && e.message))) throw e; return null; }); }
+  // Auch für Gewässer (Prompt 268), wo die Quelle kein Basis-DLM hat (etwa Bayern, Brandenburg): eine Kachel mehr, etwa 0,1 s.
+  if (osm && (needBld || !dom || !srcs[0].dlm)) { say('Gebäude und Wald (OpenStreetMap)', 0.9); vt = await vtFetch(a.bbox, crsZone(a.crs), { get, text }).catch(e => { if (/Abgebrochen/.test(String(e && e.message))) throw e; return null; }); }
   if (vt && needBld && vt.buildings.length) {
     const gb = a.bbox, gn = dgm.w, gh = dgm.h;
     let fb = NaN; for (const v of dgm.data) if (isFinite(v) && v > -1000) { fb = v; break; }   // Ersatz, falls eine Zelle ungültig ist
@@ -445,6 +446,12 @@ export async function rwFetchArea(a, src, get, text, say = () => {}, opt = {}) {
   }
   const p = rwPack(a, dgm, dom, bld, dop, woods);
   if (treeErr) p.meta.treeErr = true;
+  // Wasser-Ebene aus OpenStreetMap (Prompt 268): Absturz ins Wasser, Boote, Startplatz nicht im See. Das Basis-DLM des Landes geht
+  // vor (rwExtras ersetzt beides, wenn es im Speicher liegt).
+  if (vt && vt.woods.water.length) {
+    const w = vtWaterBits(vt.woods.water, a.bbox[2] - a.bbox[0]);
+    if (w.wet) { p.water = w.bits; p.meta.water = { n: w.n, res: w.res, area: w.wet, source: 'OpenStreetMap' }; vtUsed = true; }
+  }
   if (opt.far !== false) p.far = await rwFetchFar(a, srcs[0], get, say).catch(() => null);   // Umgebung: ohne sie geht es auch
   p.meta.attribution = [...new Set(srcs.map(s => s.attribution).filter(Boolean))].concat(vtUsed ? [VT.attribution] : []).join('; ');
   return p;
@@ -555,8 +562,9 @@ export function vtBuildBld(builds, groundAt) {
 // und Parks aus den Vektorkacheln, Bäume aus dem Oberflächenmodell Brandenburg; 3: Wald mit Löchern, kein Baum im Wasser, Prompt 266).
 // rwStale: alter Stand ohne Gebäude oder ohne Bäume, lohnt neu zu laden. Dazu Orte vor Stand 3 mit Wald aus den Vektorkacheln
 // (Quelle OpenFreeMap): dort standen Bäume auf Seen. Orte mit Bäumen aus dem Oberflächenmodell (etwa NRW) bleiben im Speicher.
-export const RW_DV = 3;
-export const rwStale = r => !!(r && r.meta) && (r.meta.dv || 0) < RW_DV && (!r.meta.buildings || !r.meta.trees || (r.meta.dv || 0) === 2 && /OpenFreeMap/.test(r.meta.attribution || ''));
+// 4 (Prompt 268): Gewässer aus OpenStreetMap; Orte mit Daten aus OpenFreeMap von Stand 2 und 3 laden einmal neu.
+export const RW_DV = 4;
+export const rwStale = r => !!(r && r.meta) && (r.meta.dv || 0) < RW_DV && (!r.meta.buildings || !r.meta.trees || (r.meta.dv || 0) >= 2 && /OpenFreeMap/.test(r.meta.attribution || ''));
 export function rwPack(a, dgm, dom, bld, dop, woods = null) {
   const n = dgm.w;
   let lo = 1e9, hi = -1e9;

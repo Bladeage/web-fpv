@@ -204,8 +204,9 @@ export function rwExtraSrc(src, lat, lon) {
   const pl = rwPlan(lat, lon, rwSources().filter(x => x.kind !== 'wms'), {}), s = pl && pl.srcs[0];
   return s && s.kind !== 'wms' && s.dlm && s.crs === src.crs ? s : null;
 }
+// Ohne Basis-DLM im Speicher bleibt die Wasser-Ebene aus OpenStreetMap (p.water, Prompt 268), wenn das Laden eine gebaut hat.
 export async function rwExtras(p, src, store) {
-  const d = src && src.dlm, out = {};
+  const d = src && src.dlm, out = p.water && p.meta.water ? { water: p.water } : {};
   if (!store || !d || p.meta.crs !== src.crs) return out;
   const w = await store.land(d.url + ':' + d.water);
   if (w) { const r = dlmWater(w, p.meta.bbox); out.water = r.bits; p.meta.water = { n: r.n, res: r.res, area: r.wet, source: 'Basis-DLM ' + d.water }; }
