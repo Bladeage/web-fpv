@@ -162,6 +162,7 @@ export function syncMenu() {
       + (rw.fromStore ? ', aus dem Speicher.' : rw.stored ? ', gespeichert.' : rw.stored === false ? ', nicht gespeichert: Speicher im Browser voll oder gesperrt (Daten und Quellen → Daten).' : '.') + (!rw.water && rw.liveDlm ? ' Ohne Gewässer: Optionen → Daten.' : '')
       + (!rw.far ? ' Ohne Umgebung, kein Nachladen (offline?).' : '')
       + (rw.meta.treeErr ? ' Ohne Bäume: OpenStreetMap hat nicht geantwortet. Später den Ort löschen (Daten und Quellen → Daten) und neu laden.' : '')
+      + (rw.meta.vtErr && !rw.meta.treeErr ? ' Gebäude, Wald oder Wasser fehlen vielleicht: OpenStreetMap-Kacheln haben nicht geantwortet. Später den Ort löschen (Daten und Quellen → Daten) und neu laden.' : '')
     : 'Zum Beispiel 50.7753, 6.0839, oder auf der Karte wählen. 15 bis 200 MB, danach gespeichert.';
   rwLock();
   press('#diffSeg button', b => b.dataset.id === cfg.diff);
@@ -617,6 +618,7 @@ $('twr').addEventListener('change', () => syncMenu());   // nach dem Loslassen: 
 $('mass').addEventListener('input', e => { cfg.drone.mass = +e.target.value/1000; saveCfg(); syncMenu(); });
 $('cap').addEventListener('input', e => { cfg.drone.cap = +e.target.value; saveCfg(); syncMenu(); });   // Akku ändert auch das Gewicht
 $('huntX').addEventListener('input', e => { cfg.huntX = +e.target.value; $('huntXV').textContent = cfg.huntX + ' von ' + e.target.max; saveCfg(); });
+$('huntX').addEventListener('change', () => syncMenu());   // Lagebild mit der neuen Zahl der Treffer (Fehlersuche 01.12.2026)
 $('batWarn').addEventListener('input', e => { cfg.batWarn = +e.target.value; $('batWarnV').textContent = cfg.batWarn.toFixed(2) + ' V'; saveCfg(); });
 $('batMin').addEventListener('input', e => { cfg.batMin = +e.target.value; $('batMinV').textContent = cfg.batMin.toFixed(2) + ' V'; saveCfg(); });
 $('fov').addEventListener('input', e => { cfg.fov = +e.target.value; $('fovV').textContent = cfg.fov + '°'; saveCfg(); });
@@ -791,7 +793,7 @@ function showTab(id) {
   keyLearn.fn = null;
   fitPanel();
 }
-document.querySelectorAll('.tabs button').forEach(b => b.addEventListener('click', () => showTab(b.dataset.tab)));
+document.querySelectorAll('.tabs button[data-tab]').forEach(b => b.addEventListener('click', () => showTab(b.dataset.tab)));   // nicht Welt- und Quellen-Reiter (Fehlersuche 01.12.2026)
 showTab('view');
 // Reiter Steuerung (Knüppel und Funktionen zusammengelegt, Nutzer Prompt 174, docs/plan-menue.md): Gerät [Funke / Gamepad |
 // Tastatur] und Bereich [Knüppel | Funktionen], für beide Geräte gleich. Der Bereich ist Laufzeit-Zustand (Vorgabe Knüppel).

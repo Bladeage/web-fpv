@@ -162,7 +162,8 @@ export function rwRoads(menu = false) {   // menu: auch vor dem Start (Gebiet ge
   if (cache.key === key) return cache.G;
   const list = [...((rw.features && rw.features.roads) || [])];
   for (const T of (rw.tiles && rw.tiles.values()) || []) if (T.roads) list.push(...T.roads);
-  cache = { key, G: list.length ? roadGraph(list) : null };
+  const G = list.length ? roadGraph(list) : null;
+  cache = { key, G: G && G.edges.length ? G : null };   // nur entartete Linien: kein Graph (sonst Absturz in traffic.js)
   return cache.G;
 }
 

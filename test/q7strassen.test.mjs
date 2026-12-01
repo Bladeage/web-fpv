@@ -245,3 +245,18 @@ test('Prompt 268: Wasser-Ebene aus den Gewässern der Vektorkacheln, wo das Land
   assert.equal(x.water, p.water, 'ohne Landesdaten bleibt das Wasser aus OpenStreetMap');
   assert.equal(rwStale({ meta: { dv: 3, buildings: 221, trees: 2528, attribution: 'Bayern; Kacheln OpenFreeMap' } }), true, 'Füssen Stand 3: ohne Wasser, neu laden');
 });
+
+test('Fehlersuche 01.12.2026: Brandenburg ohne Wasser lädt neu; leerer Stand ohne Kacheln überschreibt keinen vollen', async () => {
+  const { rwStale, rwKeepOld, RW_DV, RW_SOURCES } = await import('../src/rwload.js');
+  const bb = { roads: { overpass: ['x'] } }, nrw = RW_SOURCES.find(s => s.dlm);
+  const lgb = { meta: { dv: 3, buildings: 500, trees: 900, attribution: 'GeoBasis-DE/LGB' } };
+  assert.equal(rwStale(lgb), false, 'ohne Quelle wie bisher');
+  assert.equal(rwStale(lgb, bb), true, 'Quelle mit OSM, ohne Basis-DLM, Ort ohne Wasser');
+  assert.equal(rwStale({ ...lgb, water: new Uint8Array(4) }, bb), false, 'Ort mit Wasser bleibt');
+  assert.equal(rwStale({ meta: { ...lgb.meta, dv: RW_DV } }, bb), false, 'neuer Stand bleibt');
+  assert.equal(rwStale({ meta: { dv: 3, buildings: 3097, trees: 1730, attribution: 'Land NRW' } }, nrw), false, 'NRW mit Basis-DLM bleibt');
+  const old = { meta: { buildings: 221, trees: 2528 } };
+  assert.equal(rwKeepOld(old, { meta: { buildings: 0, trees: 0, vtErr: true } }), true, 'Ausfall der Kacheln: alter Stand bleibt');
+  assert.equal(rwKeepOld(old, { meta: { buildings: 0, trees: 0 } }), false, 'ohne Ausfall gilt der neue Stand');
+  assert.equal(rwKeepOld(null, { meta: { vtErr: true } }), false, 'kein alter Stand');
+});

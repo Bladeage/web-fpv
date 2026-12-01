@@ -17,7 +17,7 @@ function jsPart(t) {
 }
 function cssPart(t) {
   let o = '';
-  for (const c of t) { const n = c.codePointAt(0); o += n < 128 ? c : '\\' + hex(n, 6); }
+  for (const c of t) { const n = c.codePointAt(0); o += n < 128 ? c : '\\' + hex(n, 6) + ' '; }   // Leerzeichen beendet das Escape (ein folgendes Leerzeichen bliebe sonst weg)
   return o;
 }
 

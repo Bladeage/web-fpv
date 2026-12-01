@@ -152,7 +152,7 @@ function vbMessage(e) {
 // Schusses (Mündungsfeuer an seinem Rohr); ein Schuss zeigt außerdem eine Leuchtspur in Flugrichtung.
 export const VB_FX = { keep: 2, flash: 0.15, tracer: 0.6, blast: 1.5 };
 function vbShot(d) {
-  if (!rw.on || !rw.meta || !vbSane(d.pos)) return;
+  if (!rw.on || !rw.meta || !d.pos || !vbSane(d.pos)) return;   // zu kurze PDU: nur Kopf
   const [lat, lon, he] = disFromEcef(...d.pos), v = disEcefToNed(lat, lon, d.vel || [0, 0, 0]);
   const L = vbLocal({ id: 'fx', base: 'other', lat, lon, h: he - VB.undulation, vn: [v[0], v[1], -v[2]] });
   const kind = d.pduType === DIS_PDU.fire ? 'fire' : 'det', from = d.shooter.site + ':' + d.shooter.app + ':' + d.shooter.entity;
@@ -269,7 +269,7 @@ export function vbStep(t, s, st, link, send = link) {
       const ws = new WebSocket(VB.url);
       ws.binaryType = 'arraybuffer';
       ws.onopen = () => { if (vb.ws === ws) { vb.state = 'verbunden'; vb.err = ''; vb.last = null; } };
-      ws.onmessage = vbMessage;
+      ws.onmessage = e => { if (vb.ws === ws) vbMessage(e); };   // nach vbClose keine alten Einheiten mehr
       ws.onclose = () => { if (vb.ws === ws) { vb.ws = null; vb.units = []; vb.dis.clear(); vb.info = null; vb.state = 'getrennt'; vb.seen = 'nicht gefunden'; } };
       ws.onerror = () => { vb.err = 'Brücke nicht erreichbar'; };
       vb.ws = ws;

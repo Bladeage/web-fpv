@@ -30,7 +30,9 @@ test('Build erzeugt fpvsim.html und fpvsim.aspx', (t) => {
 
 test('Konverter: Umlaute je nach Teil richtig ersetzt', () => {
   const src = '<p>Grüße</p><style>a::after{content:"ä"}</style><script>s="ö😀";</script>\n';
-  assert.equal(toAspx(src), '<p>Gr&#xFC;&#xDF;e</p><style>a::after{content:"\\0000E4"}</style><script>s="\\u00F6\\uD83D\\uDE00";</script>\r\n');
+  assert.equal(toAspx(src), '<p>Gr&#xFC;&#xDF;e</p><style>a::after{content:"\\0000E4 "}</style><script>s="\\u00F6\\uD83D\\uDE00";</script>\r\n');
+  // Ein Leerzeichen nach dem Escape schluckt CSS; das eigene Leerzeichen sorgt dafür, dass ein folgendes erhalten bleibt
+  assert.equal(toAspx('<style>a{content:"ä b"}</style>'), '<style>a{content:"\\0000E4  b"}</style>');
 });
 
 test('Konverter bricht bei "<%" ab', () => {

@@ -22,13 +22,19 @@ Stand nach dem Feinschliff zum Release. Wer weiterarbeitet, liest zuerst dieses 
 - Handy-Korrekturen (Scharfschalten, Knopf Einfrieren, Zündung beim Aufprall) und robusteres Ausliefern sind übernommen (PR #24, #25).
 - Funktionsprüfung des gebauten Stands im Test-Browser: kein Fehler im Programm. Danach alle Dienste von außerhalb abgerufen: Sachsen-Anhalt lud nicht (Fehler des Dienstes), jetzt mit Sentinel-2. Protokoll: `docs/pruefung-2026-11-25.md`.
 
+## Nachtrag 01.12.2026
+
+- Echte Welt nachgebessert (Prompt 256 bis 269): Karte mit fünf Farbstufen, Bäume in der Stadt aus OpenStreetMap, Oberflächenmodell Brandenburg, Gebäude, Wald, Parks und Gewässer aus den OpenStreetMap-Vektorkacheln (OpenFreeMap), Datenstand `dv` mit Neuladen alter Orte, Löcher in Waldflächen. Einzelheiten in `docs/plan-quellen.md`.
+- Fehlersuche (Prompt 270): 16 Fehler behoben, 8 Punkte offen. Protokoll: `docs/pruefung-2026-12-01.md`.
+
 ## Offen
 
 1. **Abnahme durch den Nutzer** nach `docs/test-liste.md` (PC, Handy, Funke, drei Orte). Auffälligkeiten danach beheben.
 2. **Nicht mit echtem Netz oder Gerät geprüft:** Overpass (Straßen, Wald, Kreuzungen), fehlende Gebäude-Kachel ohne CORS (Brandenburg), Boot als Ziel der Aufklärung, Sicht hinter echten Gebäuden, Funke (Kalibrierung, Failsafe), DIS-Partner.
 3. **Rechenzeit der Optik** nicht auf einer echten Grafikkarte gemessen (Punkt B8 der Test-Liste).
 4. **Lizenzangaben** nicht rechtlich geprüft. Unsicher: Saarland (Dienst nennt keine Lizenz), Basis-DLM Niedersachsen (CC BY 4.0 vom Land übernommen).
-5. **Kleinigkeiten:** Löcher in Waldflächen (innere Ringe) bekommen Bäume. Nach dem Zurückspulen mit Betaflight kippt die Drohne kurz um etwa 20 Grad (Ursache vermutet: Reaktion auf das Loslassen des Knüppels). „Leistung auf Handys“ und „Propeller dezenter“ hat der Nutzer nicht gewählt.
+5. **Kleinigkeiten:** Nach dem Zurückspulen mit Betaflight kippt die Drohne kurz um etwa 20 Grad (Ursache vermutet: Reaktion auf das Loslassen des Knüppels). „Leistung auf Handys“ und „Propeller dezenter“ hat der Nutzer nicht gewählt. (Löcher in Waldflächen sind seit Prompt 266 behoben.)
+6. **Offene Punkte der Fehlersuche** vom 01.12.2026: `docs/pruefung-2026-12-01.md`, Abschnitt „Offen“.
 
 ## Arbeitsweise (unverändert, siehe `CLAUDE.md`)
 
