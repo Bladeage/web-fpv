@@ -4,7 +4,7 @@
    Außerhalb des Gebiets setzt sich die Randhöhe fort. Im normalen Modus (rw.on = false): Boden flach bei y = 0. */
 import { clamp, ptTriDist } from './math.js';
 import { fromUtm, toUtm, inflateBytes } from './geo.js';
-import { RW_SOURCES, rwSourceAt, rwAreaAt, rwFetchArea, rwFetchFar, rwCellSources, rwFixStart, RW_FAR, crsZone, rwStale } from './rwload.js';
+import { RW_SOURCES, rwSourceAt, rwAreaAt, rwFetchArea, rwFetchFar, rwCellSources, rwFixStart, RW_FAR, crsZone, rwStale, rwKeepOld } from './rwload.js';
 import { s2Photo, S2 } from './rws2.js';
 import { wmsPhotoOf, wmsFetchPhoto } from './rwwms.js';
 import { deLandAt, deMap, deLandBox } from './demap.js';
@@ -285,12 +285,13 @@ async function rwLoadLive0(lat, lon, say, signal, mergeImg, store, po) {
     rw.liveAt = [lat, lon]; rw.liveSrcs = srcs.map(s => s.name); rw.fromStore = true; rw.liveDlm = !!srcs[0].dlm;
     return rw;
   };
-  if (saved && saved.meta && !rwStale(saved)) return openSaved();
+  if (saved && saved.meta && !rwStale(saved, srcs[0])) return openSaved();
   if (plan.skipped.length) say('Hinweis: ' + plan.skipped.map(s => s.name).join(', ') + ' nutzt ein anderes Koordinatensystem und bleibt außen vor', 0);
   const opt = srcs.length > 1 ? { cells: rwCellSources(a, srcs, plan.toLand), mergeImg } : {};
   let p;
   try { p = await rwFetch(a, srcs, say, signal, opt, store); }
   catch (e) { if (saved && saved.meta && !(signal && signal.aborted)) return openSaved(); throw e; }   // neu laden ging nicht: alter Stand
+  if (rwKeepOld(saved, p) && !(signal && signal.aborted)) return openSaved();   // Vektorkacheln fehlten: alter, vollerer Stand
   if (signal && signal.aborted) throw new Error('Abgebrochen');   // etwa während des Zusammensetzens der Luftbilder
   // Gewässer und Ortsnamen: Landesdaten beim ersten Ort automatisch (Nutzer, Prompt 121); schon vorhandene nicht noch einmal
   if (store && store.landHas && srcs[0].dlm && !await rwLandHas(srcs[0], store))
@@ -365,6 +366,7 @@ export function rwFlatImage(w) {
 // Eingebettete Daten im Browser entpacken (DecompressionStream, Bordmittel). Werkzeug und Tests nutzen zlib direkt.
 export async function rwLoadEmbedded() {
   if (rw.ready && !rw.live) return rw;
+  const v0 = rw.ver;
   try {
     if (RW_DATA.meta.startsWith('%%')) throw new Error('keine eingebetteten Daten');
     const meta = JSON.parse(RW_DATA.meta), bytes = b64 => Uint8Array.from(atob(b64), c => c.charCodeAt(0));
@@ -372,6 +374,7 @@ export async function rwLoadEmbedded() {
     const p = { meta, q: new Uint16Array(await unpack(RW_DATA.dgm)), b16: new Int16Array(await unpack(RW_DATA.bld)), t16: new Int16Array(await unpack(RW_DATA.trees)),
       dop: RW_DATA.dop.startsWith('%%') ? null : bytes(RW_DATA.dop),
       farq: meta.far && !RW_DATA.farq.startsWith('%%') ? new Uint16Array(await unpack(RW_DATA.farq)) : null, fardop: meta.far && !RW_DATA.fardop.startsWith('%%') ? bytes(RW_DATA.fardop) : null };
+    if (rw.ver !== v0 && rw.live) return rw;   // während des Entpackens kam ein geladener Ort: der bleibt (Fehlersuche 01.12.2026)
     rwApply(p, { features: RW_DATA.features.startsWith('%%') ? null : JSON.parse(new TextDecoder().decode(await unpack(RW_DATA.features))), water: RW_DATA.water.startsWith('%%') ? null : new Uint8Array(await unpack(RW_DATA.water)) });
     return rw;
   } catch (e) { rw.err = String(e.message || e); return rw; }
@@ -963,8 +966,8 @@ export async function rwLoadTile(i, j, store, say = () => {}, signal) {
   const key = rwAreaKey(lat, lon, srcs) + '|kachel';
   // schon geladen? als Kachel oder als gespeicherter Ort an genau dieser Stelle (der hat sogar das schärfere Luftbild)
   let p = store ? (await store.get(key)) || (await store.get(rwAreaKey(lat, lon, srcs))) : null, x = {}, rec = null, old = null;
-  if (rwStale(p)) { old = p; p = null; }   // alter Stand ohne Gebäude oder Bäume (Prompt 265): neu laden, ohne Netz den alten nehmen
-  if (!p && old) { try { p = await rwFetch(a, srcs, say, signal, { far: false, async: true, ...(srcs.length > 1 ? { cells: rwCellSources(a, srcs, plan.toLand) } : {}) }, store); } catch (e) { if (signal && signal.aborted) throw e; p = old; } if (p !== old) p.fresh = true; }
+  if (rwStale(p, srcs[0])) { old = p; p = null; }   // alter Stand ohne Gebäude oder Bäume (Prompt 265): neu laden, ohne Netz den alten nehmen
+  if (!p && old) { try { p = await rwFetch(a, srcs, say, signal, { far: false, async: true, ...(srcs.length > 1 ? { cells: rwCellSources(a, srcs, plan.toLand) } : {}) }, store); } catch (e) { if (signal && signal.aborted) throw e; p = old; } if (rwKeepOld(old, p)) p = old; if (p !== old) p.fresh = true; }
   if (p && p.meta && !p.fresh) {
     x = p.water || p.features ? { water: p.water, features: p.features } : await rwExtras(p, srcs[0], store);
     if (p.tile && store.touch) store.touch(key);   // wieder genutzt: bleibt länger im Zwischenspeicher

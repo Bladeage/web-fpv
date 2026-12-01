@@ -92,6 +92,7 @@ function birdFlyTo(b, spot, rand) {
 export function initBirds(rand = Math.random, avoid = [0, 0, 0]) {
   birdSpots = birdSpotsFind(rand, avoid);
   birds.length = 0;
+  if (!birdSpots.length) return;   // kein Platz zum Sitzen (Ort nur Wasser): keine Vögel statt Absturz (Fehlersuche 01.12.2026)
   const nb = rw.on && !cfg.verbund ? BIRD.nReal : BIRD.n;
   for (let i = 0; i < nb; i++) {
     const b = { p: [0, 0, 0], yaw: rand()*Math.PI*2, col: i % 3, flap: rand()*6, spot: null, state: 'perch', t: 0, next: 0, hop: 0, peck: 0, wing: 0 };

@@ -3,6 +3,10 @@
 
 // Neueste zuerst: [Überschrift, [Punkte]]
 export const NOTES = [
+  ['Dezember 2026: Fehlersuche', [
+    '16 Fehler behoben: Bestzeit nach Neustart, leere Einstellungen, Vögel und Boote, Foto 3D, echte Welt',
+    'Alte Orte in Ländern ohne eigene Gewässerdaten (etwa Brandenburg, Berlin) laden einmal neu und bekommen Seen und Flüsse',
+    'Fallen die OpenStreetMap-Kacheln kurz aus, bleibt der gespeicherte Ort erhalten']],
   ['November 2026: Feinschliff', [
     'Einführung beim ersten Start, Hilfe in vier Abschnitten',
     'Lagebild vor dem Start und Auswertung nach dem Auftrag',

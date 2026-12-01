@@ -292,8 +292,14 @@ const LAND_HOLD = 1.0;         // so lange ruhig stehen, in s
 
 /* ---------- Ablauf ---------- */
 const st = { drones: 1, hits: 0, score: 0, carry: false, deliv: 0, inBand: 0, done: false, takeoff: null, onPad: false, hard: false, hold: 0, vPrev: [0, 0, 0] };
+// Schlüssel der Bestzeit je Welt, Stufe (außer Normal) und in der Jagd je Zahl der nötigen Treffer (Prüfung Nr. 9)
+function scenBestKey(id, d, x) {
+  return (id === 'real' || !rw.on ? id : id + '.real') + (d === 'easy' || d === 'hard' ? '.' + d : '') + (/^hunt/.test(id) ? '.x' + (x || 5) : '');
+}
 function reset() {
   mis.flight = cfg.flight; mis.diff = cfg.diff; mis.huntX = cfg.huntX;
+  // Stufe oder Treffer im Menü geändert und dann Neustart (R): Bestzeit unter dem neuen Schlüssel (Fehlersuche 01.12.2026)
+  if (scen.id) { const k = scenBestKey(scen.id, mis.diff, mis.huntX); if (k !== game.bestScen) { game.bestScen = k; loadBest(); } }
   task.gateExtra = diff().gateExtra || 0;   // Tor-Toleranz nach Stufe
   if (scen.id === 'rings' || scen.id === 'slalom' || !rings.length) newLayout();
   st.carry = false; st.deliv = 0; st.inBand = 0; game.payload = 0; st.drones = 1; booms.length = 0;
@@ -549,7 +555,7 @@ export function setScenario(id, real = id === 'real') {
   game.homeYaw = !rw.on ? 0 : rw.meta.homeYaw !== undefined ? -rw.meta.homeYaw*Math.PI/180 : Math.atan2(game.home[0], game.home[1]);
   const pp = placePilot(); PILOT[0] = pp[0]; PILOT[1] = pp[1] + PILOT_POS.antenna; PILOT[2] = pp[2];   // Signal geht von der Funke des Piloten aus
   // Bestzeit je Welt, Stufe (außer Normal) und in der Jagd je Zahl der nötigen Treffer (Prüfung Nr. 9)
-  game.bestScen = (id === 'real' || !rw.on ? id : id + '.real') + (cfg.diff === 'easy' || cfg.diff === 'hard' ? '.' + cfg.diff : '') + (/^hunt/.test(id) ? '.x' + (cfg.huntX || 5) : '');
+  game.bestScen = scenBestKey(id, cfg.diff, cfg.huntX);
   const chk = TASKS[id].check; task.check = /^hunt/.test(id) || id === 'real' ? (a, b, h) => { chargeArm(); chk(a, b, h); chargeTouch(); } : chk;   // Scharf machen in jedem Schritt, wo es eine Ladung gibt
   task.collide = TASKS[id].collide; task.early = !!TASKS[id].early;
   loadBest();

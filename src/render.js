@@ -1285,7 +1285,11 @@ const meshFree = n => { n.phys = null; if (n.gl) {   // Speicher zählt i3sEvict
 const meshTrisBuf = [];
 function meshStep(vp, eye, f) {
   meshHint();
-  if (!meshOn()) { meshShow = false; rw.meshPhys = null; if (i3s.up.length) meshQueueDrop(); return null; }
+  if (!meshOn()) {   // Foto 3D aus: auch den Grafikspeicher freigeben (bis zu I3S.gpuMB), sonst bleibt er bis zum Neuladen belegt
+    meshShow = false; rw.meshPhys = null; if (i3s.up.length) meshQueueDrop();
+    if (i3s.gpu > 0 && !glLost.on) { for (const n of i3s.nodes.values()) if (n.gl || n.phys) { meshFree(n); if (n.st === 'ready') n.st = 'idle'; } i3s.gpu = 0; }
+    return null;
+  }
   if (glLost.on) return null;
   // Grafik neu (Verlust): Teile neu hochladen (Rohdaten kommen aus dem Speicher). Ein Gebietswechsel verwirft nichts: Das Mesh ist für
   // jedes Gebiet dasselbe (vorher wurde es bei jedem neuen Gebiet verworfen, ohne den Grafikspeicher freizugeben)

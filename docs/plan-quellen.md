@@ -205,5 +205,11 @@ Nachtrag 25.11.2026: Der Dienst von Sachsen-Anhalt schickt `Access-Control-Allow
 - Einzelne Bäume und Baumreihen stehen nicht in den Kacheln; sie kommen weiter aus Overpass (kleine Abfrage, ein Spiegel, höchstens 6 s).
 - Straßen kommen weiter aus Overpass. Die Kacheln enthalten auch Straßen (`transportation`); der Umstieg wäre eine eigene Etappe.
 - Lizenz: © OpenStreetMap-Mitwirkende (ODbL); OpenFreeMap; Schema © OpenMapTiles (CC BY). Im Programm unter „Quellen und Lizenzen“.
-- Grenzen: Innenhöfe bleiben geschlossen, Gebäude auf einer Kachelgrenze kommen als zwei Hälften, Lichtungen im Wald bekommen Bäume.
+- Grenzen: Innenhöfe bleiben geschlossen, Gebäude auf einer Kachelgrenze kommen als zwei Hälften. Lichtungen im Wald sind seit Prompt 266 frei (siehe unten).
 - Die Farben der Karte bleiben: Grün heißt weiter amtliche Gebäude (LoD2), Gelb Bäume aus OpenStreetMap.
+
+## Nachträge zu den Vektorkacheln (30.11. bis 01.12.2026, Prompt 265 bis 269)
+
+- **Datenstand (Prompt 265):** Jede Beschreibung eines Orts oder einer Kachel trägt `dv` (`RW_DV` in `src/rwload.js`, derzeit 4). Ein alter Stand ohne Gebäude oder ohne Bäume (`rwStale`) lädt von selbst neu. Ohne Netz bleibt der alte Stand.
+- **Löcher in Flächen (Prompt 266):** Wald und Parks sind in OpenStreetMap oft Flächen mit Löchern (Seen, Lichtungen). Die Löcher zählen jetzt, in den Vektorkacheln und bei Overpass. Gewässer aus den Kacheln sperren zusätzlich alle Bäume. Gemessen am Alpsee: vorher 191 Bäume im Wasser, nachher 0.
+- **Wasser (Prompt 269):** Wo die Quelle kein Basis-DLM hat, kommt die Wasser-Ebene aus den Gewässern der Kacheln (Ebene `water`). Zeitweise trockene Gewässer zählen nicht. Damit gibt es dort Absturz ins Wasser, Boote und keinen Startplatz im See. Datenstand 4: Orte mit OpenFreeMap laden einmal neu.

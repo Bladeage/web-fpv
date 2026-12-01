@@ -33,7 +33,7 @@ Ausgaben: `dist/fpvsim.html` und `dist/fpvsim.aspx` (für SharePoint, reines ASC
 
 1. In Schritt 1 „Echte Welt“ wählen. Der AXA Campus Köln ist eingebaut und geht ohne Netz.
 2. Für einen anderen Ort „Ort laden“ wählen und einen Ort, eine Adresse oder Breite und Länge eingeben. „Karte“ öffnet die Karte zur Auswahl.
-3. Die Farben der Karte zeigen, was es je Bundesland gibt: blau alles mit 3D-Mesh, grün Höhen, Luftbild, Gebäude und Bäume, gelb ein Teil davon, rot nur grobe Höhen.
+3. Die Farben der Karte zeigen, welche amtlichen Daten es je Bundesland gibt: blau dazu das 3D-Mesh (NRW), grün Höhen oder Luftbild mit Bäumen und Gebäuden, gelb Höhen oder Luftbild mit Bäumen, rot nur Höhen oder Luftbild, dunkelgrau keine eigenen Daten. Wo ein Land Gebäude, Wald oder Gewässer nicht liefert, kommen sie aus OpenStreetMap.
 4. Ein Ort lädt 15 bis 200 MB und bleibt danach im Browser gespeichert. Gespeicherte Orte, Export und die Quellen der Länder stehen unter „Daten und Quellen“.
 
 ### Funke anschließen
@@ -46,7 +46,7 @@ Ausgaben: `dist/fpvsim.html` und `dist/fpvsim.aspx` (für SharePoint, reines ASC
 
 ## Für die Entwicklung
 
-- Stand 24.11.2026: Feinschliff zum Release umgesetzt, Zusammenfassung und offene Punkte in `docs/abschluss-2026-11-24.md`, Plan in `docs/plan-feinschliff.md`. Versionshinweise: `docs/versionshinweise.md`. Test-Liste für echte Geräte: `docs/test-liste.md`.
+- Stand 01.12.2026: Feinschliff zum Release umgesetzt, danach Nachbesserungen der echten Welt (Bäume, Gebäude und Wasser aus OpenStreetMap) und eine Fehlersuche (`docs/pruefung-2026-12-01.md`). Zusammenfassung und offene Punkte in `docs/abschluss-2026-11-24.md`, Plan in `docs/plan-feinschliff.md`. Versionshinweise: `docs/versionshinweise.md`. Test-Liste für echte Geräte: `docs/test-liste.md`.
 - Prüfung der Funktionen: `docs/pruefung-2026-11-24.md`. Funktionsprüfung zum Abschluss (25.11.2026): `docs/pruefung-2026-11-25.md`. Quellen der echten Welt: `docs/plan-quellen.md`.
 - Früherer Abschluss (13.11.2026): `docs/abschluss-2026-11-13.md`
 - Aufbau und Hintergrund: `docs/handover-2026-11-11.md` (ältere Übergaben: `docs/handover-2026-11-06.md`, `docs/handover-2026-10-30.md`)
@@ -118,24 +118,33 @@ Per Doppelklick (`file://`) laden Browser keine ES-Module.
 | `tools/dis-bruecke.mjs` | Dieselbe Brücke in Node für Entwicklung und Tests |
 | `src/rwthread.js` | Echte Welt: Hintergrund-Thread aus dem eigenen Script anlegen, Aufträge abgeben; ohne ihn rechnet das Hauptprogramm |
 | `src/demap.js`, `src/mapui.js`, `src/srcui.js` | Deutschlandkarte (Daten und Bedienung), Seiten „Quellen“ und „Quelle bearbeiten“ |
+| `src/rws2.js` | Echte Welt: Luftbild aus Sentinel-2 als Rückfall, wo eine Quelle kein Luftbild liefert |
+| `src/rwvt.js` | Echte Welt: Vektorkacheln aus OpenStreetMap (OpenFreeMap): Gebäude, Wald, Parks, Gewässer |
+| `src/rwroads.js`, `src/roads.js`, `src/traffic.js` | Echte Welt: Straßen (ALKIS oder OpenStreetMap), Straßengraph, Verkehr |
+| `src/boats.js`, `src/daylight.js` | Boote auf Gewässern, Tag und Nacht |
+| `src/rwmesh.js` | 3D-Mesh NRW (Grafik „Foto 3D“) |
+| `src/geosearch.js` | Ortssuche (Nominatim) |
+| `src/device.js` | Geräteprofil: Größe der Zwischenspeicher nach Leistung des Rechners |
+| `src/notes.js` | Versionshinweise und Quellen für die Seite „Über das Programm“ |
 | `tools/build.mjs` | Build ohne Abhängigkeiten |
 | `tools/aspx.mjs` | ASPX-Konverter (Node-Port von `tools/to_aspx.py`) |
 | `tools/realworld.mjs` | Eingebaute Gebiete laden und in `realworld/` ablegen (`RW_AREA=axa` oder `monschau`; derselbe Code wie das Live-Laden) |
 | `tools/water.mjs`, `tools/features.mjs` | Gewässer und Kartenebenen für das eingebaute Gebiet aus dem Basis-DLM (`RW_AREA` wie oben) |
 | `tools/germany.mjs` | Ländergrenzen für die Deutschlandkarte (BKG VG2500) |
+| `tools/quellen.mjs` | Quellen prüfen wie der Browser (CORS, Teilabruf, Format) |
 | `tools/record-legacy-trace.mjs` | Nimmt Referenzdaten aus `legacy/` auf. Braucht Playwright, nicht Teil von Build und Tests. |
 | `sitl/` | Quellen und Build-Skript für Betaflight als WebAssembly |
 | `test/` | Tests mit `node:test` |
 
-`math`, `format`, `state`, `world`, `physics`, `gamepad`, `scenario`, `drone`, `osd`, `signal`, `targets`, `vehicles`, `bf`, `balloon`, `aircraft`, `town`, `eggs`, `birds`, `ambient`, `pilot`, `geo`, `realworld`, `rwload`, `rwwms`, `rwdlm`, `rwworker`, `rwstore`, `dis`, `distypes`, `verbund`, `place`, `demap`, `daylight`, `roads`, `traffic`, `rwroads`, `boats`, `rwmesh` und `geosearch` laufen ohne DOM und WebGL. Die Tests importieren sie direkt in Node; `test/domfree.test.mjs` prüft die Regel.
+`math`, `format`, `state`, `world`, `physics`, `gamepad`, `scenario`, `drone`, `osd`, `signal`, `targets`, `vehicles`, `bf`, `balloon`, `aircraft`, `town`, `eggs`, `birds`, `ambient`, `pilot`, `geo`, `realworld`, `rwload`, `rwwms`, `rwdlm`, `rwworker`, `rwstore`, `dis`, `distypes`, `verbund`, `place`, `demap`, `daylight`, `roads`, `traffic`, `rwroads`, `boats`, `rwmesh`, `geosearch`, `device`, `rws2` und `rwvt` laufen ohne DOM und WebGL. Die Tests importieren sie direkt in Node; `test/domfree.test.mjs` prüft die Regel.
 
 ## Daten „Echte Welt“
 
 Eingebautes Gebiet AXA Campus Köln (dazu Monschau für die Tests): Geobasis NRW, Datenlizenz Deutschland – Zero 2.0 (https://www.govdata.de/dl-de/zero-2-0). Abgelegt in `realworld/`, geladen mit `node tools/realworld.mjs`, beim Build eingebettet (AXA). Plan: `docs/echte-welt.md`.
 
-Grafik „Foto 3D“: 3D-Mesh NRW (Digitaler Zwilling, Geobasis NRW, dl-de/zero-2.0), live geladen und im Browser zwischengespeichert. Ortssuche: Nominatim, © OpenStreetMap-Mitwirkende (ODbL).
+Grafik „Foto 3D“: 3D-Mesh NRW (Digitaler Zwilling, Geobasis NRW, dl-de/zero-2.0), live geladen und im Browser zwischengespeichert. Ortssuche: Nominatim; Gebäude, Wald, Gewässer und Straßen außerhalb der amtlichen Daten: Overpass und OpenFreeMap (Schema OpenMapTiles); alles © OpenStreetMap-Mitwirkende (ODbL). Rückfall für Luftbild: Copernicus Sentinel-2. Alle Quellen und Lizenzen zeigt das Programm unter „Neuerungen, Quellen und Lizenzen“.
 
-Andere Orte lädt der Browser live (1 x 1 km): Modus „Echte Welt“ → „Ort laden“, Breite und Länge eintragen oder „Karte“ öffnen und klicken. Für NRW sind die Dienste von Geobasis NRW hinterlegt (dl-de/zero-2.0). Für andere Bundesländer trägt man die Dienste unter Karte → „Quellen“ ein (Höhen als WCS, Luftbild als WMS, Gebäude als LoD2-Kacheln); „Prüfen“ testet sie, „Exportieren“ und „Importieren“ geben sie weiter. Als zweite Art gibt es den WMS-Höhendienst (etwa den Gelände-Server einer DIS-Übung): nur Höhen, gilt für die DIS-Übung, überall oder nie, und wird nie gespeichert. An Landesgrenzen setzt das Programm mehrere Quellen zusammen. Um jedes Gebiet liegen 10 x 10 km grobes Gelände mit Luftbild; beim Fliegen lädt das Programm Gebäude und Bäume in 1-km-Kacheln nach. Geladene Orte bleiben im Browser gespeichert und öffnen sich später ohne Netz („Gespeicherte Orte“). Gewässer und Ortsnamen für NRW lädt man einmal unter Echte Welt → Optionen → Daten (etwa 60 MB). Dort lassen sich alle Geodaten als eine Datei exportieren und an einem anderen Rechner ohne Netz importieren.
+Andere Orte lädt der Browser live (1 x 1 km): Modus „Echte Welt“ → „Ort laden“, Breite und Länge eintragen oder „Karte“ öffnen und klicken. Für NRW sind die Dienste von Geobasis NRW hinterlegt (dl-de/zero-2.0). Für die anderen Bundesländer sind die offenen Dienste eingetragen, die sich aus dem Browser abrufen lassen (Übersicht in `docs/plan-quellen.md`); fehlt etwas, nimmt das Programm weltweite Höhen, Sentinel-2 und OpenStreetMap. Eigene Dienste trägt man unter Karte → „Quellen“ ein (Höhen als WCS, Luftbild als WMS, Gebäude als LoD2-Kacheln); „Prüfen“ testet sie, „Exportieren“ und „Importieren“ geben sie weiter. Als zweite Art gibt es den WMS-Höhendienst (etwa den Gelände-Server einer DIS-Übung): nur Höhen, gilt für die DIS-Übung, überall oder nie, und wird nie gespeichert. An Landesgrenzen setzt das Programm mehrere Quellen zusammen. Um jedes Gebiet liegen 10 x 10 km grobes Gelände mit Luftbild; beim Fliegen lädt das Programm Gebäude und Bäume in 1-km-Kacheln nach. Geladene Orte bleiben im Browser gespeichert und öffnen sich später ohne Netz („Gespeicherte Orte“). Gewässer und Ortsnamen für NRW lädt man einmal unter Echte Welt → Optionen → Daten (etwa 60 MB). Dort lassen sich alle Geodaten als eine Datei exportieren und an einem anderen Rechner ohne Netz importieren.
 
 Deutschlandkarte zur Auswahl:
 - Ländergrenzen: © BKG 2026 dl-de/by-2-0 (https://www.govdata.de/dlde/by-2-0), VG2500, vereinfacht; Datenquellen: https://sgx.geodatenzentrum.de/web_public/gdz/datenquellen/datenquellen_vg_nuts.pdf. Abgelegt in `realworld/germany.json` (`node tools/germany.mjs`).

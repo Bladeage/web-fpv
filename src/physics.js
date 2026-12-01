@@ -11,6 +11,7 @@ import { EGGS, checkEggs } from './eggs.js';
 import { initBirds } from './birds.js';
 import { ambInit } from './ambient.js';
 import { rw, groundH, groundN, rwNear, waterAt, WATER_UP, solidH } from './realworld.js';
+import { resetSignal } from './signal.js';
 // Bestzeit nur mit allen Ebenen der echten Welt (Reiter „Debug“): ohne Gebäude oder Umgebung ist der Kurs leichter
 export const bestOk = () => !(rw.on && rw.showOff);
 
@@ -139,6 +140,7 @@ export function respawn() {
   game.sim = newSim();
   game.frozen = false;
   history.length = 0;
+  resetSignal();   // Neustart: Bild sofort klar, nicht erst nach 1 s Rauschen (Fehlersuche 01.12.2026)
   resetDrone();
   game.armed = !cfg.needArm;
   game.pendingRespawn = false;
@@ -452,6 +454,7 @@ export function toggleFreeze() {
 // Zeit, Akku und Fortschritt im Szenario laufen weiter.
 export function rewind(sec = 5) {
   if (!history.length || task.hold()) return false;   // gezündete Ladung: die Drohne ist verbraucht
+  if (game.sim.armed && game.state === 'crashed') return false;   // auch in der DIS-Übung (task.hold kennt nur die Aufträge; Fehlersuche 01.12.2026)
   // Nach Einträgen zählen (alle 0,1 s einer), nicht nach der Zeit: die Zeit läuft nach dem Zurückspulen weiter (Prüfung Drohne Nr. 6)
   const k = Math.max(0, history.length - 1 - Math.round(sec*10));
   const h = history[k], s = game.sim;

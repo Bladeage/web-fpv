@@ -10,7 +10,7 @@ import { MeshBuilder } from './world.js';
 // look Blick voraus (m), turn Drehrate (rad/s), gap Pause zwischen zwei Suchen (s)
 export const BOAT = { max: 3, near: [100, 600], far: 900, look: 40, turn: 0.25, gap: 2, probe: 400,
   kinds: { canoe: { minW: 6, len: 4, half: 0.4, v: 1.2, heat: 0.7 }, motor: { minW: 30, len: 7, half: 1.2, v: 3, heat: 0.5 }, cargo: { minW: 120, len: 60, half: 4.5, v: 2.5, heat: 0.5 } } };
-export const boats = { list: [], t: 0 };
+export const boats = { list: [], t: 0, key: -1 };   // key: Gebiet (rw.ver) der Boote
 const wet = (x, z) => !!waterAt(x, z);
 // Wie weit ist es von (x, z) in Richtung a bis zum Ufer? (1-m-Schritte, höchstens max)
 export function shoreDist(x, z, a, max = 60) {
@@ -51,6 +51,7 @@ export function newBoat(c, rand = Math.random) {
 }
 // Ein Schritt: fahren; alle 0,5 s den Weg voraus prüfen und bei Bedarf den Kurs um ±20°, ±40°, ±60° drehen, sonst wenden
 export function boatsStep(h, c, rand = Math.random) {
+  if (boats.key !== rw.ver) { boats.key = rw.ver; boats.list.length = 0; }   // anderes Gebiet: alte Boote weg (Fehlersuche 01.12.2026)
   if (!ambOn() || !rw.water) { boats.list.length = 0; return; }   // auch nachts (mit Licht); ohne Ebene Gewässer keine Boote
   for (const b of boats.list) {
     const K = BOAT.kinds[b.kind];
