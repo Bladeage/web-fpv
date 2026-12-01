@@ -2,7 +2,9 @@
 
 Ziel: Fliegen in einem echten Gebiet aus amtlichen offenen Geodaten (wie ein Flugsimulator mit echtem Gelände).
 
-## Überblick (aktueller Stand)
+> Hinweis (01.12.2026): Dieses Dokument ist das Protokoll der Etappen RW1 bis L5 bis Mitte November. Der Überblick unten ist der Stand vom 06.11.2026. Eingebaut ist heute der AXA Campus Köln (Monschau nur noch für die Tests). Die Quellen für ganz Deutschland und die Welt (Q1 bis Q7, OpenStreetMap, Vektorkacheln) stehen in `docs/plan-quellen.md`.
+
+## Überblick (Stand 06.11.2026)
 
 - **Eingebaut:** Monschau 1 x 1 km. Höhen (DGM, 2 m), Luftbild (DOP, 0,25 m), LoD2-Gebäude mit Fassaden nach Nutzung, Bäume aus DOM minus DGM, Rur als Wasser (Absturz), Ortsnamen, Kartenlinien (aus).
 - **Live laden (L1 bis L4):** Modus „Echte Welt“ → „Ort laden“: Koordinate oder „Karte“. NRW als Vorlage; andere Länder unter Karte → „Quellen“. Mehrere Quellen an Landesgrenzen. Geladene Orte im Browser gespeichert („Gespeicherte Orte“, offline). Gewässer und Ortsnamen NRW einmal laden (60 MB).
