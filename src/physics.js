@@ -441,10 +441,10 @@ export const history = [];
 const snapshot = s => ({ p: s.p.slice(), v: s.v.slice(), q: s.q.slice(), w: s.w.slice(), om: s.om.slice(), mot: s.mot.slice(), wi: s.wi.slice(), hp: s.hp.slice(), t: s.t });
 // Einfrieren (Lernhilfe, Nutzer Prompt 126): Taste F hält die Drohne an Ort und Stelle, nochmals F fliegt genau so weiter
 // (Lage, Geschwindigkeit, Drehung bleiben; die Zeit des Flugs ruht). Nur ohne Schaden und mit unendlichem Akku, also in
-// den Spielstilen Lernen und Gott-Modus (auch wenn dort Angle/Acro umgeschaltet wird).
+// der Stufe Lernen (auch wenn dort Angle/Acro umgeschaltet wird).
 export const freezeOk = () => cfg.dmg === 'off' && !!cfg.infBat;
 export function toggleFreeze() {
-  if (!game.frozen && !freezeOk()) { say('Einfrieren nur im Spielstil Lernen oder Gott-Modus', 1.6); return false; }
+  if (!game.frozen && !freezeOk()) { say('Einfrieren nur in der Stufe Lernen', 1.6); return false; }
   if (!game.frozen && game.state !== 'fly') return false;
   game.frozen = !game.frozen;
   say(game.frozen ? 'Eingefroren' : 'Weiter', 1);
@@ -490,7 +490,7 @@ export function damage(n, v, base) {
 }
 
 // Beschuss im DIS-Modus (Prompt 157): schwer = Absturz, Drohne zerstört; leicht = ein Motor stark beschädigt (60 % weg, Schätzung),
-// zwei ausgefallene Motoren bringen sie ohnehin herunter. Schadmodell „Aus“ (Spielstile Lerner, Gott): nur Meldung.
+// zwei ausgefallene Motoren bringen sie ohnehin herunter. Schadmodell „Aus“ (Stufen Lernen, Mittel): nur Meldung.
 export function shotHit(heavy, why = 'Abgeschossen') {
   const s = game.sim;
   if (game.state !== 'fly') return false;

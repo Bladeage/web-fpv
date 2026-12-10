@@ -1,6 +1,6 @@
 /* Menü in Schritten: Hauptmenü -> Modus -> Parcours -> Drohne -> Start.
    Einstellungen (Kamera, Ton, Steuerung) sind über Esc oder ☰ von überall erreichbar. */
-import { cfg, game, keys, ptr, saveCfg, KEY_FN, KEY_STICKS, keyOf, keyName, setKey, keyLearn, VERSION, say } from './state.js';
+import { cfg, game, keys, ptr, saveCfg, KEY_FN, KEY_STICKS, keyOf, keyName, setKey, keyLearn, VERSION, say, LEVEL_RULES, levelRulesOk } from './state.js';
 import { loadErrText } from './format.js';
 import { NOTES, creditRows } from './notes.js';
 import { respawn, toggleArm, rewind, toggleFreeze } from './physics.js';
@@ -23,6 +23,7 @@ import { geoSearch } from './geosearch.js';
 import { srcInit, srcOpen, devPersist } from './srcui.js';
 import { RW_STORE, storeAll } from './rwstore.js';
 import { VB, vb, vbBridge, vbCenter, vbSet, VB_BRUECKE } from './verbund.js';
+import { browserHint } from './device.js';
 let rwBusy = null;   // echte Welt: laufendes Laden (AbortController)
 // Menüführung (Etappe T1, docs/plan-taktischer-flug.md): Flugart im Hauptmenü (cfg.flight: Parcours oder Taktisch), auf Schritt 1
 // die Welt (cfg.world: Spielkarte oder echte Welt) und der Modus. Der Modus heißt intern weiter cfg.scen (Parcours) bzw. cfg.tac
@@ -114,27 +115,16 @@ function batteryIcon(cap, cells) {
 }
 function setCapIcon() { const sp = droneSpec(cfg.drone), b = $('capIco'); b.textContent = ''; b.appendChild(batteryIcon(sp.cap, sp.cells)); }
 
-// Spielstil-Karten: setzen mehrere Einstellungen auf einmal. Weicht eine ab, gilt „Eigene“. Den Flugmodus (Angle, Acro) stellen
-// sie nicht um (Nutzer, Prompt 192): der bleibt die eigene Wahl des Piloten.
-const STYLES = {
-  learn:  { name: 'Lernen',      info: 'Kein Schaden, Akku unendlich, Flugspur.', set: { dmg: 'off', infBat: true, trail: true, ghost: false, needArm: false } },
-  normal: { name: 'Normal',      info: 'Kein Schaden, Akku normal.', set: { dmg: 'off', infBat: false, trail: false, ghost: false, needArm: false } },
-  real:   { name: 'Realistisch', info: 'Schaden realistisch, Akku normal, scharf schalten nötig.', set: { dmg: 'real', infBat: false, trail: false, ghost: false, needArm: true } },
-  god:    { name: 'Gott-Modus',  info: 'Durch Hindernisse fliegen, kein Schaden, Akku unendlich, Flugspur.', set: { dmg: 'off', infBat: true, trail: true, ghost: true, needArm: false } }
-};
-const currentStyle = () => Object.keys(STYLES).find(k => Object.entries(STYLES[k].set).every(([key, v]) => cfg[key] === v)) || null;
-
-
 export function setMode(m) {
   cfg.mode = m; saveCfg();
   $('bMode').textContent = m === 'acro' ? 'ACR' : 'ANG';   // Touch-Knopf zeigt den Flugmodus
   press('#modeSeg button', b => b.dataset.mode === m);
-  syncStyle();
 }
-function syncStyle() {
-  const st = currentStyle();
-  press('#styleSeg button', b => b.dataset.id === st);
-  $('styleHint').textContent = st ? 'Spielstil ' + STYLES[st].name + ': ' + STYLES[st].info : 'Spielstil: eigene Einstellungen.';
+// Schwierigkeit (Prompt 271): eine Wahl für Stufe und Regeln. Weicht eine Regel ab (Einstellungen, Spiel), sagt der Hinweis das.
+function syncLevel() {
+  const d = DIFF[cfg.diff] || DIFF.mid;
+  press('#lvlSeg button', b => b.dataset.id === cfg.diff);
+  $('lvlHint').textContent = d.name + ': ' + (levelRulesOk(cfg) ? d.info : 'Regeln einzeln geändert (Einstellungen, Spiel).');
 }
 export function syncMenu() {
   press('#fcSeg button', b => b.dataset.fc === (cfg.fc || 'own'));
@@ -146,7 +136,7 @@ export function syncMenu() {
   document.querySelectorAll('#modeTabs button').forEach(b => b.setAttribute('aria-selected', String(b.dataset.world === cfg.world)));
   buildModeList();
   const t = TAC.find(x => x.id === cfg.tac) || TAC[0];
-  $('courseInfo').textContent = tac ? (real && t.infoReal || t.info) + (/^hunt/.test(t.scen) ? ' Immer mit Sprengladung: scharf ab 10 m über Grund, zündet bei Aufprall, danach neue Drohne (Leicht: Ballons ohne Ladung).' : '') : real && REAL_INFO[run] ? REAL_INFO[run] : sc.info;
+  $('courseInfo').textContent = tac ? (real && t.infoReal || t.info) + (/^hunt/.test(t.scen) ? ' Immer mit Sprengladung: scharf ab 10 m über Grund, zündet bei Aufprall, danach neue Drohne (Lernen: Ballons ohne Ladung).' : '') : real && REAL_INFO[run] ? REAL_INFO[run] : sc.info;
   $('modeSpec').hidden = !real;
   if (dis) syncDis();
   $('droneBack').dataset.go = dis ? 'dis' : 'mode';   // Schritt 2 zurück zu Schritt 1 der Flugart
@@ -157,7 +147,7 @@ export function syncMenu() {
   $('rwLive').hidden = cfg.rwSrc !== 'live';
   if (document.activeElement !== $('rwLL')) $('rwLL').value = cfg.rwLL || '';
   if (!rwBusy && dis) disMsg(true);
-  if (!rwBusy && !dis) $('rwMsg').textContent = cfg.rwSrc !== 'live' ? 'Der AXA Campus Köln ist eingebaut und geht ohne Netz: 1 x 1 km fein, Umgebung bis 5 km.'
+  if (!rwBusy && !dis) $('rwMsg').textContent = cfg.rwSrc !== 'live' ? 'Der AXA Campus Köln ist eingebaut und geht ohne Netz: 1 x 1 km fein, Umgebung bis 5 km. Mit Netz kommen nach dem Start die Nachbarkacheln dazu: fein 3 x 3 km.'
     : rw.live && rw.liveAt ? 'Geladen: ' + rw.meta.place + ', ' + rw.meta.buildings + ' Gebäude, ' + rw.meta.trees + ' Bäume'
       + (rw.fromStore ? ', aus dem Speicher.' : rw.stored ? ', gespeichert.' : rw.stored === false ? ', nicht gespeichert: Speicher im Browser voll oder gesperrt (Daten und Quellen → Daten).' : '.') + (!rw.water && rw.liveDlm ? ' Ohne Gewässer: Optionen → Daten.' : '')
       + (!rw.far ? ' Ohne Umgebung, kein Nachladen (offline?).' : '')
@@ -165,7 +155,6 @@ export function syncMenu() {
       + (rw.meta.vtErr && !rw.meta.treeErr ? ' Gebäude, Wald oder Wasser fehlen vielleicht: OpenStreetMap-Kacheln haben nicht geantwortet. Später den Ort löschen (Daten und Quellen → Daten) und neu laden.' : '')
     : 'Zum Beispiel 50.7753, 6.0839, oder auf der Karte wählen. 15 bis 200 MB, danach gespeichert.';
   rwLock();
-  press('#diffSeg button', b => b.dataset.id === cfg.diff);
   $('huntOpts').hidden = !/^hunt/.test(run);
   const total = run === 'hunt4' ? 16 : run === 'hunt2' ? 7 : run === 'hunt3' ? 6 : 9;
   // Lagebild vor dem Start (F2): Ziel und Regeln des gewählten Auftrags
@@ -194,7 +183,7 @@ export function syncMenu() {
   $('autoRes').checked = cfg.autoRes;
   $('infBat').checked = cfg.infBat;
   $('ghost').checked = cfg.ghost; $('trail').checked = cfg.trail;
-  syncStyle();
+  syncLevel();
   $('tilt').value = cfg.tilt; $('tiltV').textContent = cfg.tilt + '°';
   document.querySelectorAll('#rates input').forEach(el => { const [k, i] = el.dataset.r.split(','); el.value = cfg.rates[k][+i]; });
   $('sound').checked = cfg.sound;
@@ -577,6 +566,13 @@ for (const id of ['go', 'goTac', 'goDis']) $(id).addEventListener('click', () =>
   if (!isDis() && cfg.rwSrc === 'dis') { rwAbort(); cfg.rwSrc = 'emb'; }
   saveCfg(); syncMenu(); show(isDis() ? 'dis' : 'mode');
 });
+// Hinweis auf Edge oder Chrome (Prompt 271): nur ohne Chromium, weggeklickt bleibt er für immer aus (Browser-Speicher)
+const BR_NOTE = 'fpvsim1.brNote';
+try {
+  const nav = navigator, touchMac = /Macintosh/.test(nav.userAgent) && nav.maxTouchPoints > 1;
+  if (browserHint(nav.userAgent, nav.userAgentData && nav.userAgentData.brands, touchMac) && !localStorage.getItem(BR_NOTE)) $('brNote').hidden = false;
+} catch (e) {}
+$('brNoteX').addEventListener('click', () => { $('brNote').hidden = true; try { localStorage.setItem(BR_NOTE, '1'); } catch (e) {} fitPanel(); });
 $('disKeep').addEventListener('change', e => { cfg.disKeep = e.target.checked; saveCfg(); vbSet({ keep: cfg.disKeep }); });   // vorher unter Optionen → Daten
 // Vorschau der DIS-Grundtypen (aus dem DIS-Block): Spielkarte mit den 18 Modellen, Wahl im Menü bleibt
 $('disBases').addEventListener('click', () => { rwAbort(); run('vbs'); });
@@ -599,7 +595,7 @@ $('rwMap').addEventListener('click', () => { show('map'); mapOpen(); });
 srcInit(show, () => fitPanel(), () => rwSavedFill());
 $('mapSrc').addEventListener('click', () => { srcFrom = 'map'; srcOpen('src'); });
 mapInit((lat, lon, yaw) => { cfg.rwLL = lat.toFixed(5) + ', ' + lon.toFixed(5); cfg.rwYaw = yaw ?? null; cfg.rwSrc = 'live'; saveCfg(); show('mode'); rwReplace(); }, () => fitPanel());   // yaw: Blickrichtung beim Start (Grad), null = zur Gebietsmitte
-for (const [id, d] of Object.entries(DIFF)) { const b = addChoice($('diffSeg'), d.name, '', () => { cfg.diff = id; saveCfg(); syncMenu(); }); b.dataset.id = id; b.title = d.info || ''; }
+for (const [id, d] of Object.entries(DIFF)) { const b = addChoice($('lvlSeg'), d.name, '', () => { cfg.diff = id; Object.assign(cfg, LEVEL_RULES[id]); saveCfg(); syncMenu(); }); b.dataset.id = id; b.title = d.info || ''; }
 for (const [id, d] of Object.entries(DMG)) addChoice($('dmgSeg'), d.name, '', () => { cfg.dmg = id; saveCfg(); syncMenu(); }).dataset.id = id;
 for (const [id, d] of Object.entries(DRONES)) {
   const b = addChoice($('droneSeg'), d.name, '', () => { cfg.drone = { preset: id }; saveCfg(); syncMenu(); });
@@ -626,7 +622,6 @@ $('vol').addEventListener('input', e => { cfg.vol = +e.target.value/100; $('volV
 $('infBat').addEventListener('change', e => { cfg.infBat = e.target.checked; saveCfg(); });
 $('ghost').addEventListener('change', e => { cfg.ghost = e.target.checked; saveCfg(); });
 $('trail').addEventListener('change', e => { cfg.trail = e.target.checked; saveCfg(); });
-for (const [id, st] of Object.entries(STYLES)) addChoice($('styleSeg'), st.name, '', () => { Object.assign(cfg, st.set); saveCfg(); syncMenu(); }).dataset.id = id;
 $('autoRes').addEventListener('change', e => { cfg.autoRes = e.target.checked; saveCfg(); });
 $('needArm').addEventListener('change', e => { cfg.needArm = e.target.checked; saveCfg(); });
 $('night').addEventListener('change', e => { cfg.night = e.target.checked; saveCfg(); });   // Tageszeit (N1), auch im Flug über das Pause-Menü
@@ -851,7 +846,7 @@ addEventListener('keydown', e => {
 // Hilfe: aktuelle Belegung
 function buildHelpKeys() {
   const rows = [...KEY_STICKS.map(([n, a, b, l]) => [a, b, n + ' ' + l]), ['reset', null, 'Neustart'], ['cam', null, 'Kamera wechseln'], ['mode', null, 'Angle / Acro'],
-    ['arm', null, 'Scharf schalten / aus (nur mit Gas unten)'], ['tiltUp', 'tiltDown', 'Kamerawinkel höher / tiefer'], ['rewind', null, '5 s zurückspulen'], ['freeze', null, 'Einfrieren / weiter (Lernen, Gott-Modus)'], ['vision', null, 'Bild: normal, Wärmebild, Nachtsicht']];
+    ['arm', null, 'Scharf schalten / aus (nur mit Gas unten)'], ['tiltUp', 'tiltDown', 'Kamerawinkel höher / tiefer'], ['rewind', null, '5 s zurückspulen'], ['freeze', null, 'Einfrieren / weiter (Lernen)'], ['vision', null, 'Bild: normal, Wärmebild, Nachtsicht']];
   const box = $('helpKeys'); box.textContent = '';
   const add = (k, t) => { const a = document.createElement('kbd'); a.textContent = k; const b = document.createElement('span'); b.textContent = t; box.append(a, b); };
   for (const [a, b, t] of rows) add(keyName(keyOf(a)) + (b ? ' / ' + keyName(keyOf(b)) : ''), t);
@@ -863,7 +858,7 @@ const INTRO = [
   ['Steuern', () => gp.connected ? ['Die Funke ist erkannt. Linker Knüppel: Gas und Drehen. Rechter Knüppel: vor, zurück und seitlich.', 'Stimmt eine Richtung nicht, änderst du sie unter Einstellungen, Steuerung.', 'Eine freie Taste an der Funke startet nach einem Absturz neu.']
     : matchMedia('(pointer: coarse)').matches ? ['Linker Daumen: hoch und runter ist Gas, links und rechts dreht die Drohne.', 'Rechter Daumen: vor, zurück und seitlich fliegen.', 'Tippen startet nach einem Absturz neu.']
     : ['W und S: mehr und weniger Gas. A und D: die Drohne drehen.', 'Pfeiltasten: vor, zurück und seitlich fliegen.', 'R startet neu. Esc öffnet das Menü.', 'Eine Funke oder ein Gamepad per USB wird von selbst erkannt.']],
-  ['Auftrag wählen', () => ['Parcours-Flug: Tore, Ringe, Landung und mehr zum Üben.', 'Taktischer Flug: aufklären und Ziele treffen.', 'Jeder Auftrag geht auf der Spielkarte oder in der echten Welt.', 'Der Spielstil „Lernen“ ist voreingestellt: kein Schaden, Akku unendlich.']],
+  ['Auftrag wählen', () => ['Parcours-Flug: Tore, Ringe, Landung und mehr zum Üben.', 'Taktischer Flug: aufklären und Ziele treffen.', 'Jeder Auftrag geht auf der Spielkarte oder in der echten Welt.', 'Die Schwierigkeit „Lernen“ ist voreingestellt: kein Schaden, Akku unendlich, durch Hindernisse.']],
   ['Hilfe finden', () => ['Im Flug öffnet der Knopf ☰ oben links (oder Esc) die Pause mit den Einstellungen.', 'Einstellungen, Hilfe erklärt Steuerung, Aufträge, echte Welt und Funke.', 'Dort findest du auch diese Einführung wieder.']]
 ];
 // Über das Programm (F4): Neuerungen und alle Quellen mit Lizenz; die Dienste der Länder kommen aus der aktuellen Quellenliste

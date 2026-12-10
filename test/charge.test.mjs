@@ -12,10 +12,10 @@ import { vehicles } from '../src/vehicles.js';
 buildWorld();
 after(() => { cfg.flight = 'course'; setScenario('gates'); });
 
-test('Ladung fest im Taktischen Flug in der Jagd (nicht Leicht, nicht im Parcours); macht die Drohne schwerer', () => {
+test('Ladung fest im Taktischen Flug in der Jagd (nicht Lernen, nicht im Parcours); macht die Drohne schwerer', () => {
   cfg.flight = 'course'; cfg.diff = 'mid'; setScenario('hunt2'); respawn();
   assert.equal(chargeOn(), false); assert.equal(game.payload, 0);
-  cfg.flight = 'tactical'; cfg.diff = 'easy'; respawn(); assert.equal(chargeOn(), false, 'Leicht: Ballons statt Ladung');
+  cfg.flight = 'tactical'; cfg.diff = 'easy'; respawn(); assert.equal(chargeOn(), false, 'Lernen: Ballons statt Ladung');
   assert.equal(game.tries, 2, 'zweiter Neustart derselben Mission: Versuch 2');
   cfg.diff = 'mid'; setScenario('hunt2'); respawn();
   assert.equal(chargeOn(), true); assert.ok(Math.abs(game.payload - CHARGE.mass*PHYS.mass) < 1e-9);

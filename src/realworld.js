@@ -930,8 +930,11 @@ export async function rwLandHas(src, store) {
 // ---- L5b: Kacheln beim Fliegen nachladen ----
 // Raster der Gebietsgröße (1 km) um das Startgebiet, höchstens 4 Kacheln weit (Umgebung 10 km). Laden, sobald die Drohne
 // näher als near an eine fehlende Kachel kommt; entladen ab drop. Eine Kachel nach der anderen; Fehler: 60 s Pause für diese Kachel.
-// max und drop setzt seit G3 das Geräteprofil (device.js); die Werte hier gelten bis dahin.
-export const RW_STREAM = { near: 300, drop: 1600, max: 8, reach: 4, retry: 60000, dop: 2048 };
+// near 750 m statt 300 m (Nutzer, Prompt 271: früher nachladen, Startgelände größer): Vom Start in der Gebietsmitte sind alle 8
+// Nachbarkacheln näher als 750 m (Ecke 707 m), also lädt sie das Nachladen gleich nach dem Start, die nächsten zuerst. Fein sind dann
+// 3 x 3 km, mit Netz oder aus dem Browser-Speicher. Beim Fliegen beginnt eine Kachel 750 m vor ihrem Rand (bei 30 m/s etwa 25 s).
+// max und drop setzt seit G3 das Geräteprofil (device.js); die Werte hier gelten bis dahin. drop bleibt größer als near.
+export const RW_STREAM = { near: 750, drop: 1600, max: 8, reach: 4, retry: 60000, dop: 2048 };
 const tileDist = (i, j, x, z) => { const S = rw.size, dx = Math.max(0, Math.abs(x - i*S) - S/2), dz = Math.max(0, Math.abs(z - j*S) - S/2); return Math.hypot(dx, dz); };
 // Welche Kachel als Nächstes? (nächste fehlende im Umkreis near) und welche können weg? Ohne Netz und Speicher testbar.
 export function rwStreamPlan(x, z, now = Date.now()) {

@@ -970,7 +970,7 @@ export function render(dt) {
     gl.drawArrays(gl.LINE_STRIP, 0, pts.length);
     gl.uniform4f(P.u.uOver, 0, 0, 0, 0);
   }
-  // Ballons (Stufe „Leicht“): Kugel in der Ballonfarbe, Leine als Linie zum Ziel
+  // Ballons (Stufe „Lernen“): Kugel in der Ballonfarbe, Leine als Linie zum Ziel
   if (/^hunt/.test(scen.id) && diff().balloons) {
     const list = scen.id === 'hunt3' ? aircraft.map(t => [t.bal, vSub(t.p, [0, 0.4, 0])]) : [...(huntDrones() ? targets.map(t => [t.bal, t.p]) : []), ...(huntCars() ? vehicles.map(v => [v.bal, [v.x, (v.y || 0) + VEH_HALF[1]*2, v.z]]) : [])];
     gl.uniform1f(P.u.uHeat, 0.35);
@@ -999,7 +999,7 @@ export function render(dt) {
     }
     gl.uniform4f(P.u.uOver, 0, 0, 0, 0);
   }
-  // Verfolgung: das orange Auto, in Leicht mit Leuchtspur
+  // Verfolgung: das orange Auto, in Lernen mit Leuchtspur
   if (scen.id === 'follow') {
     const L = followLead();
     if (diff().leadTrail && L.trail.length > 1) {

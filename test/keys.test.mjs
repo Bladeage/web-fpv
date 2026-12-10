@@ -33,7 +33,7 @@ test('Bildmodus (Wärme/Nacht) liegt auf N und ist frei belegbar', async () => {
   assert.ok(GP_SW.some(([fn]) => fn === 'vision'), 'auch auf Funke/Gamepad belegbar');
 });
 
-test('Einfrieren (Taste F): nur in Lernen und Gott-Modus; Drohne bleibt stehen und fliegt danach genau so weiter', async () => {
+test('Einfrieren (Taste F): nur mit Schaden aus und Akku unendlich (Lernen); Drohne bleibt stehen und fliegt danach genau so weiter', async () => {
   const { game, inp } = await import('../src/state.js'), { buildWorld } = await import('../src/world.js');
   const { STEP, step, respawn, toggleFreeze, freezeOk, hoverThrottle } = await import('../src/physics.js');
   assert.equal(keyOf('freeze'), 'KeyF');

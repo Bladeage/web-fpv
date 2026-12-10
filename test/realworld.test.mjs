@@ -360,8 +360,9 @@ test('L5b: Kacheln nachladen: Planung, Laden aus dem Speicher, stetiger Rand, Ko
   const p = await L.rwFetchArea(a, nrw, async u => u.includes('WMS') ? new Uint8Array([0xff, 0xd8]) : tif, async u => u.includes('_305_5604') ? `<core:CityModel>${house}</core:CityModel>` : null, () => {}, { far: false });
   const [lat, lon] = fromUtm(ec, nc, 32), key = R.rwAreaKey(lat, lon, [nrw]) + '|kachel';
   const store = { get: async k => k === key ? p : null, put: async () => true, land: async () => null };
-  // Planung: in der Mitte nichts, 250 m vor dem Ostrand die Kachel (1, 0)
-  assert.equal(R.rwStreamPlan(0, 0).next, null);
+  // Planung (Prompt 271, near 750 m): schon in der Mitte die nächste Nachbarkachel (Rand 500 m), 240 m vor dem Ostrand die Kachel (1, 0)
+  assert.equal(R.RW_STREAM.near, 750);
+  assert.deepEqual(R.rwStreamPlan(0, 0).next, [0, -1]);
   assert.deepEqual(R.rwStreamPlan(260, 0).next, [1, 0]);
   const old = globalThis.fetch; globalThis.fetch = async () => { throw new TypeError('offline'); };
   try { assert.equal(await R.rwStreamStep(260, 0, store), true); } finally { globalThis.fetch = old; }

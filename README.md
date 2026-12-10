@@ -15,7 +15,7 @@ Ausgaben: `dist/fpvsim.html` und `dist/fpvsim.aspx` (für SharePoint, reines ASC
 2. Beim ersten Start erklärt eine Einführung in drei Schritten die Bedienung.
 3. Flugart wählen: „Parcours-Flug“ zum Üben oder „Taktischer Flug“ mit Aufträgen.
 4. Schritt 1: Welt (Spielkarte oder echte Welt) und Auftrag wählen.
-5. Schritt 2: Drohne, Flugmodus und Spielstil wählen, das Lagebild lesen, dann „Start“.
+5. Schritt 2: Drohne, Flugmodus und Schwierigkeit wählen, das Lagebild lesen, dann „Start“.
 
 ### Steuern
 
@@ -26,7 +26,8 @@ Ausgaben: `dist/fpvsim.html` und `dist/fpvsim.aspx` (für SharePoint, reines ASC
 | Funke, Gamepad | linker Knüppel | rechter Knüppel | freie Taste | Knopf ☰ oder Esc |
 
 - Flugmodus „Angle“ richtet die Drohne selbst gerade aus. „Acro“ steuert die Drehrate.
-- Spielstil „Lernen“ ist voreingestellt: kein Schaden, Akku unendlich.
+- Schwierigkeit „Lernen“ ist voreingestellt: Ballons in der Jagd, kein Schaden, Akku unendlich, durch Hindernisse. „Mittel“: ohne Ballons und Lernhilfen. „Schwer“: ohne Hilfen, mit Schaden und scharf schalten.
+- Mit Firefox oder Safari zeigt das Hauptmenü einmal einen Hinweis auf Edge oder Chrome (meist flüssiger).
 - Alle Tasten und die übrigen Funktionen stehen im Programm unter Einstellungen, Hilfe.
 
 ### Echte Welt

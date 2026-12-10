@@ -1,9 +1,9 @@
-/* Ballon-Modus (Stufe „Leicht“): Jedes Jagd-Ziel trägt einen Luftballon an einer Leine. Getroffen wird der Ballon.
+/* Ballon-Modus (Stufe „Lernen“): Jedes Jagd-Ziel trägt einen Luftballon an einer Leine. Getroffen wird der Ballon.
    Luftziele ziehen ihn hinter sich her, Fahrzeuge tragen ihn über sich. Ohne DOM, in Node testbar. */
 import { vAdd, vSub, vScale, vLen, vDot, clamp } from './math.js';
 
 // Schätzungen: großer Partyballon, gut sichtbar. Radius und Leinenlänge in m, Auftrieb in m/s², Luftwiderstand in 1/s.
-export const BALLOON = { r: 0.6, line: 3.0, lift: 6, drag: 1.5, margin: 0.3 };   // margin: Treffer zählt 0,3 m außerhalb (Leicht, Runde 2)
+export const BALLOON = { r: 0.6, line: 3.0, lift: 6, drag: 1.5, margin: 0.3 };   // margin: Treffer zählt 0,3 m außerhalb (Lernen, Runde 2)
 export const BALLOON_COLORS = [[1, 0.15, 0.2], [1, 0.8, 0.1], [0.2, 0.6, 1], [0.3, 0.9, 0.3], [1, 0.4, 0.9], [1, 0.55, 0.1]];
 
 export function newBalloon(anchor, i = 0) {

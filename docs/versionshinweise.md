@@ -2,6 +2,13 @@
 
 Die Version steht im Hauptmenü unten: `Version 1.<Zahl der Änderungen> (Datum)`. Dieselben Punkte zeigt das Programm unter „Neuerungen, Quellen und Lizenzen“ (`src/notes.js`).
 
+## Dezember 2026: Einfachere Wahl
+
+- Schwierigkeit und Spielstil sind eine Wahl: Lernen, Mittel, Schwer
+- Lernen mit Ballons, Lernhilfen und durch Hindernisse; Mittel ohne Ballons; Schwer ohne Hilfen
+- Echte Welt: Nachbarkacheln kommen gleich nach dem Start, beim Fliegen früher
+- Hinweis im Hauptmenü, wenn der Browser nicht Edge oder Chrome ist
+
 ## Dezember 2026: Fehlersuche
 
 - 16 Fehler behoben: Bestzeit nach Neustart, leere Einstellungen, Vögel und Boote, Foto 3D, echte Welt

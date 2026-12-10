@@ -109,7 +109,7 @@ function frame(now) {
       });
     }
     stepPilot(dt, game.sim.p);
-    if (game.frozen && (!freezeOk() || game.state !== 'fly')) game.frozen = false;   // Spielstil gewechselt: wieder frei
+    if (game.frozen && (!freezeOk() || game.state !== 'fly')) game.frozen = false;   // Regeln gewechselt: wieder frei
     if (game.state === 'fly' && !game.frozen && !glLost.on) {   // ohne Grafik nicht blind weiterfliegen
       acc += dt;
       while (acc >= STEP) {
