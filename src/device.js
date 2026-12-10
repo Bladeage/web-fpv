@@ -75,3 +75,14 @@ export function devText(p = dev.p, info = dev.info) {
   return 'Stufe ' + p.name + (g ? ' (' + g + ')' : '') + ': im Flug bis ' + p.tiles + ' Kacheln, bis ' + (p.drop/1000).toFixed(1).replace('.', ',') + ' km'
     + ', 3D-Mesh ' + GB(p.gpuMB) + ' Grafik. Im Browser gespeichert: Kacheln ' + GB(p.tileMB) + ', 3D-Mesh ' + GB(p.meshMB) + '.' + (dev.cut ? ' Ruckelschutz aktiv: weniger Kacheln.' : '');
 }
+
+// Hinweis im Hauptmenü (Nutzer, Prompt 271): Ist der Browser nicht auf Chromium gebaut (Chrome, Edge, Opera, Samsung Internet ...),
+// rät das Menü zu Edge oder Chrome. Annahme: Dort läuft WebGL2 hier meist flüssiger (Erfahrung des Nutzers, nicht gemessen).
+// Erkennung über navigator.userAgentData.brands, sonst über den User-Agent. iPhone und iPad: Dort nutzen alle Browser WebKit,
+// auch Chrome und Edge; der Hinweis brächte nichts und bleibt aus (iPadOS meldet sich als Mac mit Touch: touchMac).
+export function browserHint(ua = '', brands = null, touchMac = false) {
+  if (Array.isArray(brands) && brands.some(b => /Chromium|Google Chrome|Microsoft Edge/.test(b && b.brand))) return false;
+  if (/iPhone|iPad|iPod/.test(ua) || touchMac) return false;
+  if (/Firefox\/|FxiOS/.test(ua)) return true;
+  return !/\b(Chrome|Chromium|Edg|EdgA|OPR|SamsungBrowser)\//.test(ua);
+}

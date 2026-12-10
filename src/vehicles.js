@@ -77,7 +77,7 @@ export function initVehicles(speedScale = 1, lay = null) {
     const v = { kind, speed: speed*speedScale, dir: dir || 1, s: 0, x: 0, y: 0, z: 0, yaw: 0, state: 'drive', tilt: 0, route: null };
     if (kind === 'parked') { [v.x, v.z, v.yaw] = at; v.y = at[3] || 0; v.state = 'park'; }
     else { v.route = typeof at === 'number' ? ROUTES[at] : at; const r = routeAt(v.route, 0); v.x = r.x; v.z = r.z; v.y = r.y; v.yaw = r.yaw + (v.dir < 0 ? Math.PI : 0); }
-    v.bal = newBalloon([v.x, v.y + VEH_HALF[1]*2, v.z], vehicles.length);   // Ballon für Stufe „Leicht“, über dem Dach
+    v.bal = newBalloon([v.x, v.y + VEH_HALF[1]*2, v.z], vehicles.length);   // Ballon für Stufe „Lernen“, über dem Dach
     vehicles.push(v);
   }
 }
@@ -100,7 +100,7 @@ function hitsVehicle(v, a, b, r) {
 }
 
 // Ein Schritt: Fahrzeuge bewegen, Treffer durch die Drohne (Weg a->b, Radius r) prüfen. Ergebnis: neue Treffer.
-// balloons: Stufe „Leicht“, Treffer nur über den Ballon über dem Fahrzeug.
+// balloons: Stufe „Lernen“, Treffer nur über den Ballon über dem Fahrzeug.
 export function stepVehicles(h, a, b, r = 0.15, balloons = false) {
   let hits = 0;
   for (const v of vehicles) {

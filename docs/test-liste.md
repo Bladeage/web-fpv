@@ -8,18 +8,20 @@ Seite: https://bladeage.github.io/web-fpv/ (vor dem Test neu laden, damit der ne
 ## A. PC mit Tastatur (Chrome oder Edge)
 
 - [ ] A1 Erster Start in einem privaten Fenster: Die Einführung erscheint, drei Schritte, danach das Hauptmenü.
+- [ ] A1a Erster Start mit Firefox: Im Hauptmenü steht der Tipp zu Edge oder Chrome. „Nicht mehr zeigen“, neu laden: Der Tipp bleibt weg. Mit Chrome oder Edge erscheint er nie.
 - [ ] A2 Zweiter Start: keine Einführung mehr. Einstellungen, Hilfe, „Einführung noch einmal zeigen“ öffnet sie wieder.
 - [ ] A3 Parcours, Spielkarte, Torkurs: Unten steht am Start „W drücken für Gas“ und „Durch das grün leuchtende Tor fliegen“.
 - [ ] A4 Die Zeit oben rechts läuft erst nach dem Abheben.
 - [ ] A5 Schritt 2 zeigt das Lagebild mit Ziel und Regeln des Auftrags.
-- [ ] A6 Taktisch, Fahrzeuge: unten „SCHARF IN 10M“, ab 10 m Höhe „LADUNG SCHARF“. Die Autos fahren schon vorher.
-- [ ] A7 Ein Fahrzeug treffen: Explosion mit Knall, „Neue Drohne kommt gleich“, neue Drohne am Start, Zähler „TREFFER 1/5“.
-- [ ] A7a Mit scharfer Ladung auf den Boden oder gegen ein Gebäude fliegen: Explosion mit Knall, danach kommt die nächste Drohne. Das gilt auch im Spielstil „Lernen“.
+- [ ] A6 Taktisch, Fahrzeuge, Stufe „Mittel“: unten „SCHARF IN 10M“, ab 10 m Höhe „LADUNG SCHARF“. Die Autos fahren schon vorher.
+- [ ] A6a Taktisch, Drohnen, Stufe „Lernen“: Jede Ziel-Drohne zieht einen Ballon an einer Leine hinter sich her. Zähler „BALLONS 0/5“, keine Sprengladung.
+- [ ] A7 Ein Fahrzeug treffen (Stufe „Mittel“): Explosion mit Knall, „Neue Drohne kommt gleich“, neue Drohne am Start, Zähler „TREFFER 1/5“.
+- [ ] A7a Mit scharfer Ladung auf den Boden oder gegen ein Gebäude fliegen: Explosion mit Knall, danach kommt die nächste Drohne. Das gilt auch in der Stufe „Mittel“ (ohne Schaden).
 - [ ] A8 Auftrag erfüllen: „AUFTRAG ERFÜLLT“ mit Zeit, Bestzeit-Vergleich, Versuchen, Treffern und Drohnen.
 - [ ] A9 Taktisch, Aufklärung: Ein Fahrzeug 4 s im Fadenkreuz halten zählt. Hinter einem Gebäude zählt es nicht.
 - [ ] A10 Taktisch, Gemischt: Fahrzeuge und Ziel-Drohnen sind beide da und zählen beide.
 - [ ] A11 Taste Z spult 5 s zurück, auch zweimal hintereinander und auch mit dem Regler Betaflight (Schritt 2, Feinwerte).
-- [ ] A12 Spielstil „Normal“: Der Akku wird leer. Bei 0 mAh Rest bleiben die Motoren stehen („Akku leer“).
+- [ ] A12 Stufe „Mittel“: Der Akku wird leer. Bei 0 mAh Rest bleiben die Motoren stehen („Akku leer“).
 - [ ] A13 Einstellungen: Reiter Bild, Spiel, Steuerung, OSD, Hilfe. Jede Einstellung steht dort, wo du sie erwartest.
 - [ ] A14 Hauptmenü unten: „Neuerungen, Quellen und Lizenzen“ öffnet die Seite mit allen Quellen.
 - [ ] A15 Zehnmal auf den Hintergrund des Hauptmenüs klicken: Der Knopf „DIS-Übung“ erscheint.
@@ -29,8 +31,8 @@ Seite: https://bladeage.github.io/web-fpv/ (vor dem Test neu laden, damit der ne
 - [ ] B1 Erster Start: Die Einführung nennt die Daumen, nicht die Tasten.
 - [ ] B2 Im Flug stehen am Start die Hinweise für Touch über den Werten unten, nichts überdeckt sich.
 - [ ] B3 Oben sechs Knöpfe neben ☰: Neustart, Kamera, scharf schalten (Ein/Aus-Zeichen), Flugmodus (ANG oder ACR), zurückspulen, einfrieren (zwei Balken). Alle Zeichen sind lesbar, alle Knöpfe reagieren.
-- [ ] B4 Spielstil „Realistisch“: Die Drohne ist am Start nicht scharf, der Knopf Ein/Aus ist gelb. Er schaltet scharf. Im Flug ausschalten, Gas mit dem linken Daumen ganz runter, wieder scharf schalten: geht.
-- [ ] B4a Spielstil „Lernen“: Der Knopf mit den zwei Balken friert den Flug ein und setzt ihn fort.
+- [ ] B4 Stufe „Schwer“: Die Drohne ist am Start nicht scharf, der Knopf Ein/Aus ist gelb. Er schaltet scharf. Im Flug ausschalten, Gas mit dem linken Daumen ganz runter, wieder scharf schalten: geht.
+- [ ] B4a Stufe „Lernen“: Der Knopf mit den zwei Balken friert den Flug ein und setzt ihn fort.
 - [ ] B5 Taktisch, Fahrzeuge: Die Zeile „SCHARF IN 10M“ ist sichtbar.
 - [ ] B6 Während „Neue Drohne kommt gleich“ tippen: Der Auftrag startet nicht neu, die Treffer bleiben.
 - [ ] B7 Alle Menüseiten passen auf den Bildschirm, im Hochformat und im Querformat.
@@ -53,6 +55,7 @@ Je Ort: laden, 2 Minuten fliegen, mindestens 2 km vom Start weg.
 **D1 Köln, AXA Campus (eingebaut, ohne Netz)**
 - [ ] Lädt sofort. Gebäude, Bäume und Straßen sind da.
 - [ ] Grafik „Foto 3D“ lässt sich wählen und lädt das 3D-Mesh nach.
+- [ ] Mit Netz kommen gleich nach dem Start die 8 Nachbarkacheln (Meldung „Umgebung nachgeladen“), fein sind dann 3 x 3 km.
 
 **D2 Ein Ort in einem Land ohne eigene Höhen, zum Beispiel München („48.1374, 11.5755“)**
 - [ ] Lädt mit Luftbild. Die Höhen sind grob, aber ohne Löcher und ohne Hochebenen.

@@ -47,23 +47,23 @@ export const RING_TUBE = 0.1;   // Rohrradius in m
 // Schätzung: 0,22 m ist bei 60 m Abstand etwa 2 Pixel breit)
 export const ringTube = () => rw.on ? 0.22 : RING_TUBE;
 // Schwierigkeit (cfg.diff): Ringradius bis Rohrmitte, Slalom-Fenster, Landung (Grenzgeschwindigkeit, halbe Plattformbreite) in m und m/s, Tempo der Ziel-Drohnen (Faktor)
-// Leicht: Jagd mit Ballons (balloons), sonst vorerst wie Normal; weitere Erleichterungen folgen in Runden (J0).
-// Normal: das frühere „Leicht“. Schwer: das frühere „Mittel“.
+// Lernen (bis Prompt 271 „Leicht“): Jagd mit Ballons (balloons) und Lernhilfen (J0). Mittel (bis Prompt 271 „Normal“): ohne Ballons
+// und Lernhilfen. Schwer: ohne Hilfen. Die Regeln (Schaden, Akku, durch Hindernisse) stehen in LEVEL_RULES (state.js).
 export const DIFF = {
-  // Leicht (Runde 1, Schätzungen): größere Ringe, breiterer Slalom, Tor zählt bis 0,8 m neben der Öffnung, Landeplatz und Lieferzonen
+  // Lernen (Runde 1, Schätzungen): größere Ringe, breiterer Slalom, Tor zählt bis 0,8 m neben der Öffnung, Landeplatz und Lieferzonen
   // doppelt so groß, Landehilfe unter 3 m, Abwurf im Überflug, Sinkraten-Anzeige, Verfolgung 30 % langsamer mit mehr Abstand
   // Runde 2: Ringe nur 3 bis 8 m hoch, Leuchtspur hinter dem Auto, Ziele langsamer (Ballon-Treffer großzügiger, siehe balloon.js)
-  easy: { name: 'Leicht', ringR: 3.0, slalomW: 10, landV: 4.0, padHalf: 3.0, huntSpeed: 0.55, balloons: true, gateExtra: 0.8, dropScale: 2,
-          landAid: true, flyDrop: true, sinkHud: true, followSpeed: 0.5, followMax: 18, ringSpan: 5, leadTrail: true, info: 'Ballons in der Jagd, größere Ringe und Plätze, Landehilfe' },
-  mid:  { name: 'Normal', ringR: 2.2, slalomW: 8, landV: 3.0, padHalf: 1.5, huntSpeed: 0.7, followSpeed: 0.7, info: 'Ohne Hilfen' },
-  hard: { name: 'Schwer', ringR: 1.6, slalomW: 6, landV: 2.0, padHalf: 1.0, huntSpeed: 1.0, followSpeed: 1.0, info: 'Kleinere Ringe, engerer Slalom, schnellere Ziele' }
+  easy: { name: 'Lernen', ringR: 3.0, slalomW: 10, landV: 4.0, padHalf: 3.0, huntSpeed: 0.55, balloons: true, gateExtra: 0.8, dropScale: 2,
+          landAid: true, flyDrop: true, sinkHud: true, followSpeed: 0.5, followMax: 18, ringSpan: 5, leadTrail: true, info: 'Ballons statt Sprengladung, größere Ringe und Plätze, Landehilfe. Kein Schaden, Akku unendlich, durch Hindernisse, Flugspur.' },
+  mid:  { name: 'Mittel', ringR: 2.2, slalomW: 8, landV: 3.0, padHalf: 1.5, huntSpeed: 0.7, followSpeed: 0.7, info: 'Ohne Ballons und Lernhilfen. Kein Schaden, Akku normal.' },
+  hard: { name: 'Schwer', ringR: 1.6, slalomW: 6, landV: 2.0, padHalf: 1.0, huntSpeed: 1.0, followSpeed: 1.0, info: 'Ohne Hilfen: Schaden realistisch, scharf schalten nötig, kleinere Ringe, schnellere Ziele.' }
 };
 // Laufende Mission (Prüfung Nr. 4): Flugart, Stufe und nötige Treffer gelten ab dem Start (reset). Änderungen im Menü wirken erst
 // beim nächsten Start, nicht nach „Weiterfliegen“.
 const mis = {};
 export const diff = () => DIFF[mis.diff ?? cfg.diff] || DIFF.mid;
 export const dropR = () => DROP_R*(diff().dropScale || 1);   // Radius der Lieferzonen nach Stufe
-// Landehilfe (Leicht): unter 5 m Höhe höchstens 1,2 m/s plus 0,5 m/s je Meter Höhe sinken (am Boden 1,2 m/s)
+// Landehilfe (Lernen): unter 5 m Höhe höchstens 1,2 m/s plus 0,5 m/s je Meter Höhe sinken (am Boden 1,2 m/s)
 function landAid(s, h) {
   const alt = s.p[1] - PHYS.foot - (rw.on ? solidH(s.p[0], s.p[2]) : 0), vmax = 1.2 + 0.5*Math.max(0, alt);
   if (!diff().landAid || alt > 5 || s.v[1] > -vmax) return;
@@ -179,12 +179,12 @@ export const booms = [];   // Explosionen für die Darstellung: { p, t (performa
 // Welche Ziele der Auftrag hat (F2: „Gemischt“ = hunt4 hat Fahrzeuge und Drohnen; die Aufklärung nutzt die Fahrzeuge mit)
 export const huntDrones = () => scen.id === 'hunt' || scen.id === 'hunt4';
 export const huntCars = () => scen.id === 'hunt2' || scen.id === 'hunt4' || scen.id === 'recon';
-export const chargeOn = () => (mis.flight ?? cfg.flight) === 'tactical' && /^hunt/.test(scen.id) && !diff().balloons;   // fest mit dem Auftrag: immer bei Aufträgen zum Zerstören, nie in der Aufklärung (Prompt 236); Leicht: Ballons
+export const chargeOn = () => (mis.flight ?? cfg.flight) === 'tactical' && /^hunt/.test(scen.id) && !diff().balloons;   // fest mit dem Auftrag: immer bei Aufträgen zum Zerstören, nie in der Aufklärung (Prompt 236); Lernen: Ballons
 // Scharf machen (Prompt 226): einmal je Drohne, sobald sie CHARGE.arm Meter über Grund war; auch in der DIS-Übung. Vorher kein Ziel, keine Zündung.
 // chargeLeft: Meter bis scharf, 0 = scharf, null = keine Ladung (Anzeige im OSD, Prompt 232)
 export function chargeLeft() { const s = game.sim; return st.done || !(chargeOn() || ((mis.flight ?? cfg.flight) === 'dis' && scen.id === 'real' && rw.on)) ? null : s.armed ? 0 : Math.max(0, CHARGE.arm - (s.p[1] - solidH(s.p[0], s.p[2]) - PHYS.foot)); }
 // Scharfe Ladung und Berührung mit Boden, Hindernis oder Gebäude: sie zündet, auch ohne Schadensmodell (Nutzer, Prompt 249).
-// Vorher blieb die Drohne im Spielstil „Lernen“ mit scharfer Ladung einfach liegen. Danach kommt die nächste Drohne (chargeDue).
+// Vorher blieb die Drohne ohne Schadensmodell mit scharfer Ladung einfach liegen. Danach kommt die nächste Drohne (chargeDue).
 // Erst nach einem Moment ohne Berührung (armAir): Wird die Ladung auf einem hohen Dach scharf, zündet sie nicht sofort.
 function chargeTouch() {
   const s = game.sim;
@@ -292,7 +292,7 @@ const LAND_HOLD = 1.0;         // so lange ruhig stehen, in s
 
 /* ---------- Ablauf ---------- */
 const st = { drones: 1, hits: 0, score: 0, carry: false, deliv: 0, inBand: 0, done: false, takeoff: null, onPad: false, hard: false, hold: 0, vPrev: [0, 0, 0] };
-// Schlüssel der Bestzeit je Welt, Stufe (außer Normal) und in der Jagd je Zahl der nötigen Treffer (Prüfung Nr. 9)
+// Schlüssel der Bestzeit je Welt, Stufe (außer Mittel) und in der Jagd je Zahl der nötigen Treffer (Prüfung Nr. 9)
 function scenBestKey(id, d, x) {
   return (id === 'real' || !rw.on ? id : id + '.real') + (d === 'easy' || d === 'hard' ? '.' + d : '') + (/^hunt/.test(id) ? '.x' + (x || 5) : '');
 }
@@ -336,7 +336,7 @@ export function scenBrief(id, o = {}) {
   const rule = tot ? (o.tactical && !d.balloons ? 'Sprengladung: scharf ab ' + CHARGE.arm + ' m über Grund, zündet beim Aufprall. Danach kommt eine neue Drohne.' : d.balloons ? 'Den Ballon über dem Ziel treffen.' : 'Berührung zählt als Treffer.')
     : id === 'recon' ? 'Ein Ziel zählt nach ' + RECON.hold + ' s am Stück im Fadenkreuz, höchstens ' + RECON.dMax + ' m entfernt und nicht verdeckt.'
     : id === 'landing' ? 'Höchstens ' + d.landV + ' m/s beim Aufsetzen, dann 1 s ruhig stehen.'
-    : id === 'deliver' ? 'Tief und langsam über dem Platz schweben.' + (d.flyDrop ? ' Auf „Leicht“ reicht der Überflug.' : '')
+    : id === 'deliver' ? 'Tief und langsam über dem Platz schweben.' + (d.flyDrop ? ' In „Lernen“ reicht der Überflug.' : '')
     : id === 'follow' ? FOLLOW.dMin + ' bis ' + (d.followMax || FOLLOW.dMax) + ' m Abstand, ' + FOLLOW.hMin + ' bis ' + FOLLOW.hMax + ' m Höhe.'
     : 'Das nächste Ziel leuchtet grün. Die Zeit läuft ab dem Abheben.';
   return [goal, rule];
@@ -459,7 +459,7 @@ function checkDeliver(a, b, h) {
   landAid(s, h);
   const over = Math.hypot(s.p[0] - tgt[0], s.p[2] - tgt[2]) < dropR(), alt = s.p[1] - PHYS.foot - tgt[1];
   const near = over && alt < 1.2 && vLen(s.v) < 2.5;
-  const drop = st.carry && diff().flyDrop && over && alt < 12;   // Leicht: Abwurf im Überflug
+  const drop = st.carry && diff().flyDrop && over && alt < 12;   // Lernen: Abwurf im Überflug
   st.hold = near ? st.hold + h : 0;
   if (st.hold < DROP_HOLD && !drop) return;
   st.hold = 0;
@@ -554,7 +554,7 @@ export function setScenario(id, real = id === 'real') {
   // Blick beim Start: vorgegeben im Gebiet (meta.homeYaw, Grad nach Kompass; AXA Campus), sonst zur Mitte des Gebiets
   game.homeYaw = !rw.on ? 0 : rw.meta.homeYaw !== undefined ? -rw.meta.homeYaw*Math.PI/180 : Math.atan2(game.home[0], game.home[1]);
   const pp = placePilot(); PILOT[0] = pp[0]; PILOT[1] = pp[1] + PILOT_POS.antenna; PILOT[2] = pp[2];   // Signal geht von der Funke des Piloten aus
-  // Bestzeit je Welt, Stufe (außer Normal) und in der Jagd je Zahl der nötigen Treffer (Prüfung Nr. 9)
+  // Bestzeit je Welt, Stufe (außer Mittel) und in der Jagd je Zahl der nötigen Treffer (Prüfung Nr. 9)
   game.bestScen = scenBestKey(id, cfg.diff, cfg.huntX);
   const chk = TASKS[id].check; task.check = /^hunt/.test(id) || id === 'real' ? (a, b, h) => { chargeArm(); chk(a, b, h); chargeTouch(); } : chk;   // Scharf machen in jedem Schritt, wo es eine Ladung gibt
   task.collide = TASKS[id].collide; task.early = !!TASKS[id].early;

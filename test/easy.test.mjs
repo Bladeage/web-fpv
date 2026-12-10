@@ -1,4 +1,4 @@
-// Stufe „Leicht“, Runde 1: Tor-Toleranz, Landehilfe, Abwurf im Überflug, größere Zonen, langsamere Verfolgung.
+// Stufe „Lernen“ (bis Prompt 271 „Leicht“), Runde 1: Tor-Toleranz, Landehilfe, Abwurf im Überflug, größere Zonen, langsamere Verfolgung.
 import { test, beforeEach, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { cfg, game } from '../src/state.js';
@@ -11,7 +11,7 @@ const run = sec => { for (let i = 0; i < sec/STEP && game.state === 'fly'; i++) 
 beforeEach(() => { cfg.dmg = 'off'; cfg.mode = 'angle'; });
 after(() => { cfg.diff = 'mid'; });
 
-test('Tor zählt in Leicht auch 1,6 m neben der Mitte, in Normal nicht', () => {
+test('Tor zählt in Lernen auch 1,6 m neben der Mitte, in Mittel nicht', () => {
   for (const [d, ok] of [['easy', true], ['mid', false]]) {
     cfg.diff = d; setScenario('gates'); respawn();
     const g = gates[0], s = game.sim;
@@ -29,20 +29,20 @@ test('Landehilfe bremst das Sinken unter 5 m, in Normal nicht', () => {
     assert.equal(vmin > -2.5, aid, d + ': schnellstes Sinken unter 2 m ' + vmin.toFixed(2));
   }
 });
-test('Lieferzonen in Leicht doppelt so groß; Abwurf im Überflug liefert ohne Schweben', () => {
+test('Lieferzonen in Lernen doppelt so groß; Abwurf im Überflug liefert ohne Schweben', () => {
   cfg.diff = 'easy'; respawn(); assert.equal(dropR(), 2*DROP_R);   // die Stufe gilt ab dem Start (Prüfung Nr. 4)
   cfg.diff = 'mid'; respawn(); assert.equal(dropR(), DROP_R);
   cfg.diff = 'easy'; setScenario('deliver'); respawn();
   const s = game.sim;
   s.p = [PICKUP[0], PHYS.foot + 0.5, PICKUP[2]]; s.v = [0, 0, 0]; s.grounded = false; game.throttle = hoverThrottle(); run(2);
   assert.equal(deliverState().carry, true, 'Paket aufgenommen');
-  // Überflug über die erste Lieferzone in 8 m Höhe mit 6 m/s: zählt in Leicht sofort
+  // Überflug über die erste Lieferzone in 8 m Höhe mit 6 m/s: zählt in Lernen sofort
   const z = DROPS[dropOrder[0]];
   s.p = [z[0] - 4, 8, z[2]]; s.v = [6, 0, 0]; game.throttle = hoverThrottle(); run(1.5);
   assert.equal(deliverState().deliv, 1, 'abgeworfen');
   assert.equal(deliverState().carry, false);
 });
-test('Verfolgung in Leicht: Auto langsamer, mehr Abstand erlaubt', () => {
+test('Verfolgung in Lernen: Auto langsamer, mehr Abstand erlaubt', () => {
   const dist = {};
   for (const d of ['easy', 'mid']) {
     cfg.diff = d; setScenario('follow'); respawn();
@@ -53,7 +53,7 @@ test('Verfolgung in Leicht: Auto langsamer, mehr Abstand erlaubt', () => {
   cfg.diff = 'easy'; respawn(); assert.ok(diff().followMax > 12);
 });
 
-test('Runde 2: Ringe in Leicht höchstens 8 m hoch; Leuchtspur hinter dem Auto nur in Leicht', () => {
+test('Runde 2: Ringe in Lernen höchstens 8 m hoch; Leuchtspur hinter dem Auto nur in Lernen', () => {
   cfg.diff = 'easy';
   for (let seed = 1; seed <= 10; seed++) { setLayoutSeed(seed); setScenario('rings'); respawn(); for (const g of rings) assert.ok(g.c[1] <= 8.01, 'Ring ' + g.c[1].toFixed(1) + ' m'); }
   for (const [d, want] of [['easy', true], ['mid', false]]) {

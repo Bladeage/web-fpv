@@ -100,7 +100,7 @@ function stepRotor(a, h) {
   a.q = qMul(qMul(qAxis([0, 1, 0], a.yaw), qAxis([1, 0, 0], -a.tilt[0])), qAxis([0, 0, 1], -a.tilt[1]));
 }
 
-// Ein Schritt: fliegen, Treffer durch den Spieler (Weg a->b) prüfen. balloons: Stufe „Leicht“, nur der Ballon zählt.
+// Ein Schritt: fliegen, Treffer durch den Spieler (Weg a->b) prüfen. balloons: Stufe „Lernen“, nur der Ballon zählt.
 // Ergebnis: Punkte der neu getroffenen Ziele (0 = kein Treffer).
 export function stepAircraft(h, a, b, balloons = false) {
   let points = 0;

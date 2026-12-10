@@ -137,14 +137,14 @@ test('Freiflug: keine Aufgabe, Tore zählen nicht', () => {
   assert.equal(scenLabel(), 'FREIFLUG');
 });
 
-test('Schwierigkeit: Normal hat größere Ringe als Schwer, Landung strenger; Leicht mindestens wie Normal, mit Ballons', () => {
+test('Schwierigkeit: Mittel hat größere Ringe als Schwer, Landung strenger; Lernen mindestens wie Mittel, mit Ballons', () => {
   cfg.diff = 'easy'; respawn(); const easy = diff();   // die Stufe gilt ab dem Start (Prüfung Nr. 4)
   cfg.diff = 'hard'; respawn(); const hard = diff();
   cfg.diff = 'mid'; respawn();
   assert.ok(easy.ringR >= diff().ringR && diff().ringR > hard.ringR);
   assert.ok(diff().landV > hard.landV);
   assert.equal(easy.balloons, true); assert.ok(!diff().balloons && !hard.balloons);
-  // Durchflug 1,9 m neben der Ringmitte: Normal zählt, Schwer trifft den Ring
+  // Durchflug 1,9 m neben der Ringmitte: Mittel zählt, Schwer trifft den Ring
   for (const [d, ok] of [['mid', true], ['hard', false]]) {
     cfg.diff = d; setScenario('rings'); respawn();
     const g = rings[0];

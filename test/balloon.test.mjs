@@ -1,4 +1,4 @@
-// Ballon-Modus (Stufe „Leicht“): Ballon schwebt über dem Ziel, wird hinterhergezogen, platzt beim Treffer.
+// Ballon-Modus (Stufe „Lernen“): Ballon schwebt über dem Ziel, wird hinterhergezogen, platzt beim Treffer.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { BALLOON, newBalloon, stepBalloon, popBalloon } from '../src/balloon.js';

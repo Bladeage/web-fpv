@@ -23,7 +23,7 @@ export const cfg = { mode: 'angle', tilt: 20, sound: true, cam: 'fpv', analog: t
   // Raten wie Betaflight „Actual“: [Mitte °/s, Maximum °/s, Expo %], für Rollen/Nicken und Gieren. Gelten für beide Regler.
   // Vorgabe nahe der früheren Kurve (max. 450 °/s), nicht die Betaflight-Vorgabe 70/670/0 (für Einsteiger zu steil).
   rates: { rp: [250, 450, 45], yaw: [190, 290, 30] } };   // vision: Bildmodus normal, thermal (Wärmebild), night (Nachtsicht)   // fc: Regler 'own' (eigener) oder 'bf' (Betaflight)
-// Vorgaben für den ersten Start (Demo): Torkurs, Spielstil „Lernen“ (Angle, kein Schaden, Akku unendlich, Flugspur),
+// Vorgaben für den ersten Start (Demo): Torkurs, Angle, kein Schaden, Akku unendlich, Flugspur; im Browser danach Stufe Lernen (levelMigrate),
 // Bild ohne Rauschen. gpSw/gpCal: Schalter-Belegung und Kalibrierung der Funke. vol: Lautstärke 0..1.
 // keys: eigene Tastenbelegung (nur Abweichungen von KEY_FN).
 /* ---------- Tastenbelegung ---------- */
@@ -75,6 +75,25 @@ try { storedCfg = JSON.parse(localStorage.getItem(STORE_CFG) || '{}') || {}; } c
 Object.assign(cfg, storedCfg);
 if (Object.keys(storedCfg).length && storedCfg.intro === undefined) cfg.intro = false;   // wer den Simulator schon kennt, bekommt die Einführung nicht
 cfgMigrate(cfg);
+// Schwierigkeit (Nutzer, Prompt 271): Spielstil und Stufe sind eine Wahl. Lernen = das frühere „Leicht“ mit den Regeln des
+// früheren Gott-Modus, Mittel ohne Ballons und Lernhilfen, Schwer ganz ohne Hilfen. Die Regeln lassen sich unter Einstellungen,
+// Spiel einzeln ändern. Den Flugmodus (Angle, Acro) setzt die Stufe nicht (Prompt 192).
+export const LEVEL_RULES = {
+  easy: { dmg: 'off', infBat: true, trail: true, ghost: true, needArm: false },
+  mid:  { dmg: 'off', infBat: false, trail: false, ghost: false, needArm: false },
+  hard: { dmg: 'real', infBat: false, trail: false, ghost: false, needArm: true }
+};
+export const levelRulesOk = c => !!LEVEL_RULES[c.diff] && Object.entries(LEVEL_RULES[c.diff]).every(([k, v]) => c[k] === v);
+// Einmal umstellen (c.lvl): alter Spielstil Lernen oder Gott-Modus oder alte Stufe Leicht wird Lernen, Realistisch oder Schwer wird
+// Schwer, sonst Mittel. Danach gelten die Regeln der Stufe. Ohne gespeicherte Einstellungen (erster Start): Lernen.
+export function levelMigrate(c) {
+  if (c.lvl === 2) return c;
+  c.diff = c.diff === 'easy' || (c.dmg === 'off' && c.infBat) ? 'easy' : c.diff === 'hard' || c.dmg === 'real' || c.needArm ? 'hard' : 'mid';
+  Object.assign(c, LEVEL_RULES[c.diff]); c.lvl = 2;
+  return c;
+}
+// Nur im Browser: Die Tests in Node behalten die festen Vorgaben oben (ohne „Durch Hindernisse“)
+if (typeof localStorage !== 'undefined') levelMigrate(cfg);
 // Menü mit Flugart und Welt (Etappe T1): alte Wahl „Echte Welt“ (scen 'real') wird Welt 'real' mit Freiflug, die Vorschau der
 // Grundtypen ist kein Modus mehr. Alte DIS-Wahl (verbund) bleibt: Startort „DIS-Übung“.
 // DIS-Übung ist seit der Neuordnung der Menüs (docs/plan-menue.md) eine Flugart im Hauptmenü, kein Startort mehr:
@@ -105,7 +124,7 @@ export const game = {
   home: [0, 0], homeYaw: 0,   // Startpunkt x, z (Freiflug: in der kleinen Stadt), Blickrichtung beim Start (0 = Nase nach -z)
   state: 'fly',          // 'fly' | 'crashed' | 'done' (Mission erfüllt, steht still bis zum Neustart)
   tries: 0,              // Versuche der laufenden Mission (Prompt 197): Start 1, jeder Neustart und jede neue Drohne +1
-  frozen: false,         // Einfrieren (Taste F, nur Lernen und Gott-Modus): Drohne steht in der Luft, die Zeit des Flugs ruht
+  frozen: false,         // Einfrieren (Taste F, nur mit Schaden aus und Akku unendlich, zum Beispiel Lernen): Drohne steht in der Luft, die Zeit des Flugs ruht
   paused: true, started: false,
   crashes: 0,
   throttle: 0,

@@ -86,7 +86,7 @@ export function initTargets(speedScale = 1, lay = null) {
     const c = c0.slice();
     targets.push({ beh: 'static', route: null, speed: 0, c, size: 0, phase: 0, p: c.slice(), v: [0, 0, 0], state: 'fly', spin: 0, ang: 0, wp: null, time: 0 });
   }
-  targets.forEach((t, i) => { t.bal = newBalloon(t.p, i); });   // Ballon für Stufe „Leicht“
+  targets.forEach((t, i) => { t.bal = newBalloon(t.p, i); });   // Ballon für Stufe „Lernen“
 }
 
 // Kleinster Abstand zweier Punkte, die sich im Schritt gleichförmig bewegen (a0->a1, b0->b1)
@@ -97,7 +97,7 @@ export function sweptDist(a0, a1, b0, b1) {
 }
 
 // Ein Schritt: Ziele bewegen, Treffer durch den Spieler (Weg a->b) prüfen. Ergebnis: Anzahl neuer Treffer.
-// balloons: Stufe „Leicht“, Treffer nur über den Ballon (die Ziel-Drohne selbst zählt dann nicht).
+// balloons: Stufe „Lernen“, Treffer nur über den Ballon (die Ziel-Drohne selbst zählt dann nicht).
 export function stepTargets(h, a, b, player, balloons = false) {
   let hits = 0;
   for (const t of targets) {

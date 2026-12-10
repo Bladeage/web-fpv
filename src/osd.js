@@ -67,7 +67,7 @@ export function osdLines(o, d) {
 }
 
 // Warnung wie im Betaflight-OSD, oder null
-// d.god: Gott-Modus (durch Hindernisse, Akku unendlich, kein Schaden). Dort keine Warnungen zu Akku und Funk (Nutzer, Prompt 177).
+// d.god: Regeln des früheren Gott-Modus, heute Stufe Lernen (durch Hindernisse, Akku unendlich, kein Schaden). Dort keine Warnungen zu Akku und Funk (Nutzer, Prompt 177).
 export function osdWarning(d) {
   const warnV = d.warnV ?? 3.5, minV = d.minV ?? 3.3;   // Volt pro Zelle, im Menü einstellbar
   const cw = d.cellAvg ?? d.cell;   // geglättete Spannung: ein kurzer Einbruch bei Vollgas warnt nicht (Prüfung Drohne Nr. 10)
