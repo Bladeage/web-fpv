@@ -6,7 +6,7 @@ import { buildWorld } from '../src/world.js';
 import { STEP, step, respawn } from '../src/physics.js';
 import { setScenario } from '../src/scenario.js';
 import { solidH } from '../src/realworld.js';
-import { demo, DEMO, demoStart, demoStop, demoTick, demoPoke, demoWord, demoPadMoved, demoBase } from '../src/demo.js';
+import { demo, DEMO, demoStart, demoStop, demoTick, demoPoke, demoWord, demoPadMoved, demoBase, demoSee, demoWp, demoGoal } from '../src/demo.js';
 
 buildWorld();
 const keep = { mode: cfg.mode, infBat: cfg.infBat, fc: cfg.fc, cam: cfg.cam, trail: cfg.trail, needArm: cfg.needArm, dmg: cfg.dmg };
@@ -132,4 +132,55 @@ test('Weit außerhalb der Karte (Mensch ist weggeflogen): die Demo fliegt zurüc
   assert.ok(Math.abs(game.sim.p[2]) < 300, 'zurück bei z = ' + game.sim.p[2].toFixed(0));
   assert.ok(game.sim.p[1] < 200, 'nicht endlos gestiegen: ' + game.sim.p[1].toFixed(0) + ' m');
   demoStop();
+});
+
+// Künstliche Welt für die Routenwahl (Prompt 287): flach und frei, 3 x 3 km; ein See bei x > 600, ein Ort um (-700, 700)
+const flatW = (see) => ({ groundH: () => 0, wet: (x) => x > 600, free: (p, r) => p[1] > r, inside: (x, z) => Math.abs(x) < 1500 && Math.abs(z) < 1500,
+  home: [0, 0], far: DEMO.goal, see });
+const townSee = (x, z) => (Math.hypot(x + 700, z - 700) < 250 ? 1.4 : 0);
+
+test('demoSee: leeres Feld 0, Wasser und Häuser zählen, gemischt am meisten', () => {
+  const W = flatW(null);
+  assert.equal(demoSee(W, 0, 0, { b: 0, t: 0 }), 0);
+  const wet = demoSee(W, 900, 0, { b: 0, t: 0 }), town = demoSee(W, 0, 0, { b: 1, t: 0.5 }), both = demoSee(W, 900, 0, { b: 1, t: 0.5 });
+  assert.ok(wet > 0.5 && town > 0.9, 'Wasser ' + wet.toFixed(2) + ', Ort ' + town.toFixed(2));
+  assert.ok(both > town && both > wet);
+  // Höhenunterschied: Hang mit 40 m auf 128 m zählt voll
+  const hill = { ...W, groundH: (x) => x*40/128 };
+  assert.ok(demoSee(hill, 0, -3000, { b: 0, t: 0 }) > 0.45);
+});
+
+test('Route meidet leeres Gelände: mehr Wegpunkte mit etwas zu sehen als ohne Bewertung', () => {
+  let withSee = 0, without = 0;
+  for (const s of [1, 2, 3, 4]) {
+    for (const use of [true, false]) {
+      seed = s; demo.rnd = rnd; demo.seen.clear(); demo.goal = null;
+      const real = (x, z) => townSee(x, z) + (x > 600 ? 0.8 : 0);   // Ort und See
+      const W = flatW(use ? real : () => 0);
+      let a = [0, 60, 0], dir = [0, 0, -1], n = 0;   // Start weg vom Ort, Blick nach Norden (-z)
+      for (let k = 0; k < 40; k++) {
+        if (!demo.goal || Math.hypot(demo.goal[0] - a[0], demo.goal[1] - a[2]) < DEMO.goalNear) demo.goal = use ? demoGoal(W, a) : null;
+        const b = demoWp(W, a, dir), l = Math.hypot(b[0] - a[0], b[2] - a[2]) || 1;
+        dir = [(b[0] - a[0])/l, 0, (b[2] - a[2])/l];
+        const c = Math.floor(b[0]/100)*100003 + Math.floor(b[2]/100); demo.seen.set(c, (demo.seen.get(c) || 0) + 1);
+        if (real(b[0], b[2]) > 0.4) n++;
+        a = b;
+      }
+      if (use) withSee += n; else without += n;
+    }
+  }
+  assert.ok(withSee > without*1.7, 'mit Bewertung ' + withSee + ', ohne ' + without + ' von 160 Wegpunkten');
+  assert.ok(withSee > 80, 'mehr als die Hälfte über Ort oder See: ' + withSee);
+});
+
+test('Fernes Ziel: die lohnendste, noch nicht besuchte Gegend in Reichweite; lohnt nichts, kein Ziel', () => {
+  seed = 5; demo.rnd = rnd; demo.seen.clear();
+  const W = flatW(townSee), g = demoGoal(W, [-300, 60, 300]);
+  assert.ok(g && Math.hypot(g[0] + 700, g[1] - 700) < 250, 'Ziel im Ort: ' + g);
+  // Ort besucht (je Feld 3-mal): dann woanders hin
+  for (let x = -1000; x <= -400; x += 100) for (let z = 400; z <= 1000; z += 100) demo.seen.set(Math.floor(x/100)*100003 + Math.floor(z/100), 3);
+  assert.equal(demoGoal(W, [-300, 60, 300]), null, 'besuchter Ort lohnt nicht mehr, sonst nichts: kein Ziel');
+  const g2 = demoGoal(flatW((x, z) => townSee(x, z) + (x > 600 ? 0.8 : 0)), [-300, 60, 300]);
+  assert.ok(g2 && g2[0] > 600, 'mit See: dorthin ' + g2);
+  demo.seen.clear();
 });

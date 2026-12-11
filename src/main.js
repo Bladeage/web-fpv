@@ -22,7 +22,7 @@ import { trafficStep, traffic } from './traffic.js';
 import { boatsStep, boats } from './boats.js';
 import { vehicles } from './vehicles.js';
 import { stepPilot } from './pilot.js';
-import { demoTick } from './demo.js';
+import { demoTick, demo, demoWp, demoGoal, DEMO_SEE } from './demo.js';
 import { mapPagePos } from './mapui.js';
 import { rw, rwLoadEmbedded, rwStreamStep } from './realworld.js';
 import { RW_STORE } from './rwstore.js';
@@ -153,4 +153,4 @@ if (!gl) {
   catch (e) { $('glErr').hidden = false; $('glErr').textContent = 'Grafikfehler: ' + e.message; $('go').disabled = true; $('bStart').disabled = true; }
 }
 // Testzugang für automatische Prüfungen
-window.__fpv = { rw, amb, traffic, boats, vehicles, followLead, mapPagePos, get sim() { return game.sim; }, get state() { return game.state; }, get armed() { return game.armed; }, set throttle(v) { game.throttle = v; }, inp, cfg, gates, step, respawn, resume };
+window.__fpv = { rw, demo, demoWp, demoGoal, DEMO_SEE, amb, traffic, boats, vehicles, followLead, mapPagePos, get sim() { return game.sim; }, get state() { return game.state; }, get armed() { return game.armed; }, set throttle(v) { game.throttle = v; }, inp, cfg, gates, step, respawn, resume };

@@ -8,6 +8,7 @@ export const NOTES = [
     'Einschalten: im Hauptmenü „demo“ tippen (oder 2 s auf den Titel drücken), dann „Demo-Flug“; im Freiflug „demo“ tippen',
     'Jede Taste, Berührung oder ein Knüppel der Funke übernimmt, mit deinem Flugmodus, deiner Kamera und deinem OSD; nach 30 s ohne Eingabe fliegt die Demo weiter',
     'Die Demo fliegt hoch: 50 bis 100 m über dem Boden',
+    'Schönere Route: Die Demo meidet leeres Gelände und zieht zu Orten, Wald, Wasser und Hügeln; dort fliegt sie tiefer und in engeren Bögen',
     'Nach einem Absturz kommt die Drohne nach 3 s am letzten freien Wegpunkt zurück']],
   ['Dezember 2026: Einschlag', [
     'Die Drohne fliegt ins Ziel und zerfällt in Teile; das Ziel springt hoch, brennt aus und raucht',

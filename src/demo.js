@@ -5,7 +5,11 @@
 //     auf den nächsten Wegpunkt lenken, ruhig mit cruise m/s fliegen. Flugbild, Ton und Absturz bleiben wie im Spiel.
 //   - Die Route entsteht laufend: immer ahead Wegpunkte voraus, je leg m weiter in einem Bogen nach vorn (bis ±cone rad),
 //     clear m über dem höchsten Boden darunter (Nutzer, Prompt 286: viel Höhe, damit man weit sieht), Weg frei von Gebäuden, Bäumen und Hindernissen. Von cand Vorschlägen gewinnt
-//     der, der zu Orten führt, an denen die Drohne noch nicht war (Raster 100 m), in der echten Welt gern über Wasser.
+//     der, der zu Orten führt, an denen die Drohne noch nicht war (Raster 100 m) und an denen es etwas zu sehen gibt.
+//   - Schöne Route (Prompt 287, „leeres Gelände vermeiden“): demoSee bewertet die Umgebung eines Punkts (Gebäude, Bäume,
+//     Wasser, Höhenunterschied). Gezählt wird am Wegpunkt und 120 m dahinter (das liegt dann im Bild). Dazu ein fernes Ziel
+//     (goal m weit), die lohnendste noch nicht besuchte Gegend; die Route zieht dorthin, auch über leere Felder hinweg.
+//     Über sehenswertem Gelände fliegt die Drohne eher tiefer, über leerem eher höher.
 //   - Jede Eingabe (Taste, Berührung, Knüppel der Funke) übernimmt sofort, mit den eigenen Einstellungen (Flugmodus,
 //     Kamera, Akku, Spur; Prompt 286). Nach idle s ohne Eingabe fliegt die Demo weiter:
 //     von der Stelle aus, an der die Drohne ist; liegt sie zerstört, umgedreht oder fest, nach wait s neu am letzten freien
@@ -21,10 +25,15 @@ import { scen } from './scenario.js';
 import { town } from './town.js';
 
 export const DEMO = { idle: 30, cruise: 9, clear: [50, 100], leg: [80, 180], cone: 1.1, ahead: 3, near: 25, cand: 8, wait: 3,
-  reach: 2500, map: 215, tilt: 0.5, yawMax: 0.3, padDev: 0.15, stuck: 5, words: 'demo' };
+  reach: 2500, map: 215, tilt: 0.5, yawMax: 0.3, padDev: 0.15, stuck: 5, words: 'demo',
+  goal: [250, 1200], goalMap: [80, 300], goalN: 40, goalNear: 200 };
+// Gewichte für demoSee und die Wahl des Wegpunkts (Schätzungen, im Test-Browser angesehen): r Umkreis in m; Anteile
+// voll ab bld (Gebäude), tree (Bäume), wet (Wasser), relief m Höhenunterschied; Map: voll ab mapN Hindernissen im Umkreis
+export const DEMO_SEE = { r: 64, bld: 0.35, tree: 0.6, wet: 0.3, relief: 40, mapN: 6, wB: 1, wT: 0.5, wW: 0.8, wR: 0.5,
+  here: 1, ahead: 0.5, look: 120, goal: 0.7, empty: 0.4, emptyPen: 0.4, cone: 0.6, leg: 0.6 };   // cone, leg: über Sehenswertem
 // on: Demo an; user: Mensch steuert gerade; idleT: s ohne Eingabe; wps: Wegpunkte, i: nächster; safe: letzter freier Punkt
 export const demo = { on: false, user: false, idleT: 0, wps: [], i: 0, W: null, base: null, btn: false, downT: 0, slowT: 0, safe: null,
-  seen: new Map(), saved: null, rnd: Math.random, last: '', dir: null, sim: null, inAt: 0 };
+  seen: new Map(), saved: null, rnd: Math.random, last: '', dir: null, sim: null, inAt: 0, goal: null };
 
 // Welt für die Planung: Boden, frei (Kugel um p mit Radius r) und Grenzen. Echte Welt: geladene Kacheln bis reach m vom Start.
 // Spielkarte: Hindernisse und die kleine Stadt (Quader mit Drehung), Rand map m.
@@ -41,10 +50,56 @@ export function demoWorld() {
     const W = placeReal(), h = rw.meta.home;
     W.inside = (x, z) => !!rwTileAt(x, z) && Math.hypot(x - h[0], z - h[1]) < DEMO.reach;   // home: [x, z]
     W.home = [h[0], h[1]];
+    W.see = (x, z) => demoSee(W, x, z, demoGridCount(x, z));
+    W.far = DEMO.goal;
     return W;
   }
-  return { groundH: solidH, wet: () => false, free: (p, r) => p[1] - r > solidH(p[0], p[2]) && demoBoxFree(p, r, colliders) && demoBoxFree(p, r, town),
-    inside: (x, z) => Math.abs(x) < DEMO.map && Math.abs(z) < DEMO.map, home: [0, 0], bounds: [-DEMO.map, -DEMO.map, DEMO.map, DEMO.map] };
+  const W = { groundH: solidH, wet: () => false, free: (p, r) => p[1] - r > solidH(p[0], p[2]) && demoBoxFree(p, r, colliders) && demoBoxFree(p, r, town),
+    inside: (x, z) => Math.abs(x) < DEMO.map && Math.abs(z) < DEMO.map, home: [0, 0], bounds: [-DEMO.map, -DEMO.map, DEMO.map, DEMO.map], far: DEMO.goalMap };
+  W.see = (x, z) => demoSee(W, x, z, demoBoxCount(x, z));
+  return W;
+}
+// Echte Welt: Anteil der 8-m-Zellen im Umkreis mit Gebäude (Dreiecke aus LoD2 oder OpenStreetMap) und mit Bäumen
+function demoGridCount(x, z) {
+  const g = rw.grid, R = DEMO_SEE.r;
+  if (!g) return { b: 0, t: 0 };
+  let n = 0, nb = 0, nt = 0;
+  for (let j = g.ci(z - R); j <= g.ci(z + R); j++) for (let i = g.ci(x - R); i <= g.ci(x + R); i++) {
+    n++; const c = g.cells.get(j*g.m + i);
+    if (c) { if (c.t.length) nb++; if (c.b.length) nt++; }
+  }
+  return { b: nb/n/DEMO_SEE.bld, t: nt/n/DEMO_SEE.tree };
+}
+// Spielkarte: Hindernisse und Häuser im Umkreis
+function demoBoxCount(x, z) {
+  let n = 0;
+  for (const L of [colliders, town]) for (const b of L) if (Math.hypot(b.c[0] - x, b.c[2] - z) < DEMO_SEE.r + Math.max(b.h[0], b.h[2])) n++;
+  return { b: n/DEMO_SEE.mapN, t: 0 };
+}
+// Wie viel gibt es um (x, z) zu sehen? 0 = leeres Feld; Ort, Wald, Wasser, Hügel zählen, gemischt am meisten (bis etwa 2,8).
+// cnt: { b, t } schon auf 1 = voll bezogen. Wasser und Höhenunterschied aus 5 x 5 Proben im Umkreis.
+export function demoSee(W, x, z, cnt) {
+  const R = DEMO_SEE.r, S = DEMO_SEE;
+  let wet = 0, lo = 1e9, hi = -1e9;
+  for (let j = -2; j <= 2; j++) for (let i = -2; i <= 2; i++) {
+    const px = x + i*R/2, pz = z + j*R/2, h = W.groundH(px, pz);
+    if (W.wet(px, pz)) wet++;
+    lo = Math.min(lo, h); hi = Math.max(hi, h);
+  }
+  return S.wB*Math.min(1, cnt.b) + S.wT*Math.min(1, cnt.t) + S.wW*Math.min(1, wet/25/S.wet) + S.wR*Math.min(1, (hi - lo)/S.relief);
+}
+// Fernes Ziel ab a: die lohnendste Gegend in W.far m, an der die Drohne noch nicht war (je Besuch abgewertet). Liefert [x, z]
+// oder null.
+export function demoGoal(W, a, R = demo.rnd) {
+  const see = W.see || (() => 0), far = W.far || DEMO.goal;
+  let best = null, bs = -1e9;
+  for (let k = 0; k < DEMO.goalN; k++) {
+    const an = R()*Math.PI*2, d = far[0] + R()*(far[1] - far[0]), x = a[0] + Math.sin(an)*d, z = a[2] + Math.cos(an)*d;
+    if (!W.inside(x, z)) continue;
+    const sc = see(x, z) - (demo.seen.get(demoCell(x, z)) || 0)*0.5 + R()*0.2;
+    if (sc > bs) { bs = sc; best = [x, z]; }
+  }
+  return bs > DEMO_SEE.empty ? best : null;   // nichts Lohnendes in Reichweite: kein Ziel, dann zählt nur die Umgebung
 }
 const demoCell = (x, z) => Math.floor(x/100)*100003 + Math.floor(z/100);
 // Höchster Boden auf der Strecke a -> b (alle 8 m)
@@ -57,15 +112,20 @@ function demoTop(W, a, b) {
 // Nächster Wegpunkt nach a in Richtung dir (waagrecht, Länge 1). Liefert [x, y, z].
 export function demoWp(W, a, dir, R = demo.rnd) {
   let best = null, bs = -1e9;
-  for (const cone of [DEMO.cone, Math.PI]) {   // erst nach vorn, notfalls rundherum (Rand, Sackgasse)
+  const see = W.see || (() => 0), stay = see(a[0], a[2]) > DEMO_SEE.empty;   // hier gibt es etwas zu sehen: kürzer, engere Bögen
+  for (const cone of [DEMO.cone + (stay ? DEMO_SEE.cone : 0), Math.PI]) {   // erst nach vorn, notfalls rundherum (Rand, Sackgasse)
     for (let k = 0; k < DEMO.cand; k++) {
-      const an = (R()*2 - 1)*cone, d = DEMO.leg[0] + R()*(DEMO.leg[1] - DEMO.leg[0]), c = Math.cos(an), s = Math.sin(an);
+      const an = (R()*2 - 1)*cone, d = DEMO.leg[0]*(stay ? DEMO_SEE.leg : 1) + R()*(DEMO.leg[1] - DEMO.leg[0])*(stay ? DEMO_SEE.leg : 1), c = Math.cos(an), s = Math.sin(an);
       const x = a[0] + (dir[0]*c - dir[2]*s)*d, z = a[2] + (dir[0]*s + dir[2]*c)*d;
       if (!W.inside(x, z)) continue;
-      const h = DEMO.clear[0] + R()*(DEMO.clear[1] - DEMO.clear[0]);
+      const S = DEMO_SEE, l = Math.hypot(x - a[0], z - a[2]) || 1;
+      const here = see(x, z), ahead = see(x + (x - a[0])/l*S.look, z + (z - a[2])/l*S.look), look = Math.max(here, ahead);
+      const h = DEMO.clear[0] + R()*(DEMO.clear[1] - DEMO.clear[0])*(1 - 0.5*Math.min(1, look));   // Sehenswertes: eher tiefer
       let p = [x, demoTop(W, a, [x, 0, z]) + h, z];
       if (!(W.free(p, 5) && pathClearW(W, a, p, 5, 3))) { p = [x, p[1] + 15, z]; if (!(W.free(p, 5) && pathClearW(W, a, p, 5, 3))) continue; }
-      const sc = -(demo.seen.get(demoCell(x, z)) || 0) + (W.wet(x, z) ? 0.6 : 0) - Math.abs(an)*0.3 + R()*0.4;
+      const G = demo.goal, prog = G ? (Math.hypot(G[0] - a[0], G[1] - a[2]) - Math.hypot(G[0] - x, G[1] - z))/DEMO.leg[1] : 0;
+      const sc = -(demo.seen.get(demoCell(x, z)) || 0) + S.here*here + S.ahead*ahead + S.goal*prog - (look < S.empty ? S.emptyPen : 0)
+        - Math.abs(an)*0.3 + R()*0.3;
       if (sc > bs) { bs = sc; best = p; }
     }
     if (best) return best;
@@ -80,6 +140,7 @@ export function demoWp(W, a, dir, R = demo.rnd) {
 }
 // Route ab der Lage p mit Blickrichtung dir neu beginnen: erst senkrecht auf Flughöhe, dann weiter
 export function demoReplan(W, p, dir) {
+  demo.goal = null;
   demo.wps = [[p[0], Math.max(p[1], W.groundH(p[0], p[2]) + DEMO.clear[0]), p[2]]]; demo.i = 0;
   demo.dir = dir;
   demoFill(W);
@@ -89,6 +150,7 @@ function demoFill(W) {
     const n = demo.wps.length, a = demo.wps[n - 1], b = n > 1 ? demo.wps[n - 2] : null;
     let d = b ? [a[0] - b[0], 0, a[2] - b[2]] : demo.dir || [0, 0, -1];
     const l = Math.hypot(d[0], d[2]) || 1; d = [d[0]/l, 0, d[2]/l];
+    if (!demo.goal || Math.hypot(demo.goal[0] - a[0], demo.goal[1] - a[2]) < DEMO.goalNear) demo.goal = demoGoal(W, a);   // Ziel erreicht: neues
     demo.wps.push(demoWp(W, a, d));
   }
   if (demo.i > 20) { demo.wps.splice(0, demo.i - 2); demo.i = 2; }
