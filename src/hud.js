@@ -352,13 +352,16 @@ export function drawHud() {
     txt(gp.connected ? 'Taste an der Funke oder R für neuen Auftrag' : touchUI ? 'Tippen für neuen Auftrag' : 'R für neuen Auftrag', W/2, H/2 + fs*(1.2 + rl.length*1.4), 'center', '#9fd8ff');
   }
   if (game.state === 'crashed') {
-    const ch = chargeOn() && s.armed;   // Wirkmittel (Prompt 196): gezündet, die nächste Drohne kommt von selbst; nicht scharf: normaler Absturz
-    c.fillStyle = ch ? 'rgba(120,60,0,.18)' : 'rgba(120,0,0,.25)'; c.fillRect(0, 0, W, H);
-    c.font = `800 ${fs*2.2}px ${FONT}`;
-    txt(ch ? 'GEZÜNDET' : 'ABSTURZ', W/2, H/2 - fs, 'center', ch ? '#ffb347' : '#ff5a4a');
+    // Wirkmittel (Prompt 196): gezündet, die nächste Drohne kommt von selbst; nicht scharf: normaler Absturz. DIS-Übung wie Taktisch (Prompt 283)
+    const ch = (chargeOn() || cfg.verbund) && s.armed;
+    // Explosion im Bild (Prompt 283): keine Tönung, Text oben und kleiner, damit Feuerball und Rauch frei bleiben
+    const y0 = game.boomCam ? H*0.16 : H/2 - fs, big = game.boomCam ? 1.5 : 2.2;
+    if (!game.boomCam) { c.fillStyle = ch ? 'rgba(120,60,0,.18)' : 'rgba(120,0,0,.25)'; c.fillRect(0, 0, W, H); }
+    c.font = `800 ${fs*big}px ${FONT}`;
+    txt(ch ? (/^Sprengladung im Ziel|getroffen$/.test(s.crashMsg || '') ? 'ZIEL ZERSTÖRT' : 'GEZÜNDET') : 'ABSTURZ', W/2, y0, 'center', ch ? '#ffb347' : '#ff5a4a');
     c.font = `${weight} ${fs}px ${FONT}`;
-    txt(ch && !/^Sprengladung im Ziel/.test(s.crashMsg || '') ? 'Ladung ohne Ziel gezündet (' + s.crashMsg + ')' : chargeOn() && !s.armed ? s.crashMsg + ' (Ladung noch nicht scharf)' : s.crashMsg, W/2, H/2 + fs*0.8, 'center');
-    txt(ch ? 'Neue Drohne kommt gleich' : gp.connected ? 'Taste an der Funke oder R für Neustart' : touchUI ? 'Tippen für Neustart' : 'R für Neustart', W/2, H/2 + fs*2.3, 'center', '#dfe6ea');
+    txt(ch && !/^Sprengladung im Ziel|getroffen$/.test(s.crashMsg || '') ? 'Ladung ohne Ziel gezündet (' + s.crashMsg + ')' : chargeOn() && !s.armed ? s.crashMsg + ' (Ladung noch nicht scharf)' : s.crashMsg, W/2, y0 + fs*1.8, 'center');
+    txt(ch ? 'Neue Drohne kommt gleich' : gp.connected ? 'Taste an der Funke oder R für Neustart' : touchUI ? 'Tippen für Neustart' : 'R für Neustart', W/2, y0 + fs*3.3, 'center', '#dfe6ea');
   }
 }
 

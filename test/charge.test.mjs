@@ -7,7 +7,7 @@ import { STEP, step, respawn, respawnDrone, PHYS, hoverThrottle } from '../src/p
 import { setScenario, scenLabel, chargeOn, chargeDue, chargeNext, chargeDrones, booms, CHARGE, chargeLeft } from '../src/scenario.js';
 import { osdLines } from '../src/osd.js';
 import { solidH } from '../src/realworld.js';
-import { vehicles } from '../src/vehicles.js';
+import { vehicles, VEH_HALF } from '../src/vehicles.js';
 
 buildWorld();
 after(() => { cfg.flight = 'course'; setScenario('gates'); });
@@ -31,6 +31,10 @@ test('Landung auf dem Ziel: Zündung, Treffer, Explosion, Drohne verbraucht; dan
   assert.equal(game.state, 'crashed'); assert.ok(/^Sprengladung im Ziel/.test(s.crashMsg), s.crashMsg);
   assert.equal(game.crashes, c0, 'Treffer zählt nicht als Absturz');
   assert.ok(/TREFFER 1\//.test(scenLabel()), scenLabel()); assert.equal(booms.length, 1, 'Explosion am Ziel');
+  { const b = booms[0], c = [v.x, (v.y || 0) + VEH_HALF[1], v.z], dist = q => Math.hypot(q[0] - c[0], q[1] - c[1], q[2] - c[2]);   // Prompt 283
+    assert.equal(b.obj && b.obj.ref, v, 'getroffenes Fahrzeug gemerkt'); assert.equal(v.boomT, b.t, 'Fahrzeug ab der Zündung zerstört');
+    assert.ok(b.t >= b.h && b.t - b.h <= 300, 'erst fliegt die Drohne ins Ziel (höchstens 0,3 s), dann zündet sie');
+    assert.ok(dist(b.p) < dist(b.from), 'Einschlag im Fahrzeug, nicht davor'); }
   assert.equal(chargeDue(s.crashT + 500), false, 'erst nach der Pause');
   assert.equal(chargeDue(s.crashT + CHARGE.delay*1000 + 10), true);
   game.state = 'fly'; respawnDrone(true); chargeNext();

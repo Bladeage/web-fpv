@@ -1,21 +1,27 @@
-// Prompt 280: Explosion von außen (Kamera), Nadelbäume und Mischwald, Stamm reicht in die Krone.
+// Prompt 280 und 283: Explosion von außen (Kamera), Nadelbäume und Mischwald, Stamm reicht in die Krone.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { booms, boomView, boomCamEye, boomCamDir, BOOM_CAM, CHARGE } from '../src/scenario.js';
+import { booms, boomView, boomCamEye, boomCamPath, boomCamDir, BOOM_CAM, CHARGE } from '../src/scenario.js';
 import { treeConifer, coniferShare, rwTileModels, rwModelMesh } from '../src/realworld.js';
 import { woodTrees, rwPack } from '../src/rwload.js';
 
-test('Explosionskamera: zeigt die jüngste Explosion bis zur nächsten Drohne, fährt zurück und hoch', () => {
+test('Explosionskamera: zeigt die jüngste Explosion ab dem Treffer bis zur nächsten Drohne, gleitet zurück und hoch', () => {
   booms.length = 0;
   assert.equal(boomView(1000), null);
-  booms.push({ p: [10, 5, 20], t: 1000 });
+  booms.push({ p: [10, 5, 20], h: 1000, t: 1100 });   // Treffer bei 1000, Zündung 0,1 s später (Drohne fliegt ins Ziel)
+  assert.equal(boomView(1000), booms[0], 'ab dem Treffer');
   assert.equal(boomView(1000 + CHARGE.delay*1000 - 10), booms[0]);
   assert.equal(boomView(1000 + CHARGE.delay*1000 + 10), null, 'danach wieder die normale Kamera');
-  assert.ok(CHARGE.fx <= CHARGE.delay, 'die Explosion ist zu Ende, bevor die nächste Drohne startet');
-  const d = [1, 0, 0], e0 = boomCamEye([10, 5, 20], d, 0), e1 = boomCamEye([10, 5, 20], d, 5);
-  assert.ok(Math.abs(e0[0] - 10 - BOOM_CAM.d0) < 1e-9 && Math.abs(e1[0] - 10 - BOOM_CAM.d1) < 1e-9, 'Abstand von d0 nach d1');
-  assert.ok(e1[1] > e0[1] && Math.abs(e1[1] - 5 - BOOM_CAM.h1) < 1e-9, 'steigt auf h1');
+  assert.ok(CHARGE.fx <= CHARGE.delay, 'die Kamera zeigt die Explosion, bis die nächste Drohne startet');
+  const d = [1, 0, 0], p = [10, 5, 20], from = [5, 6, 20];
+  const e0 = boomCamPath(from, p, d, 0), e1 = boomCamPath(from, p, d, BOOM_CAM.ease), e2 = boomCamPath(from, p, d, BOOM_CAM.ease + 2);
+  assert.deepEqual(e0, from, 'beginnt dort, wo das Bild vor dem Treffer war');
+  assert.ok(Math.abs(e1[0] - 10 - BOOM_CAM.d1) < 1e-9 && Math.abs(e1[1] - 5 - BOOM_CAM.h1) < 1e-9, 'nach ease: d1 zurück, h1 hoch');
+  assert.ok(e2[0] > e1[0], 'danach langsam weiter zurück');
+  const mid = boomCamPath(from, p, d, BOOM_CAM.ease/2);
+  assert.ok(mid[0] > from[0] && mid[0] < e1[0], 'gleitet, springt nicht');
   assert.ok(boomCamEye([0, 0, 0], d, 5, () => 30)[1] >= 30 + BOOM_CAM.clear, 'nie im Gelände');
+  assert.ok(boomCamPath([0, 31, 0], [0, 0, 0], d, 0.3, () => 30)[1] >= 30.3, 'auch auf dem Weg nicht');
   booms.length = 0;
 });
 
