@@ -130,6 +130,7 @@ export const game = {
   throttle: 0,
   best: null,
   camPos: [0, 1.2, 3], camHeading: [0, 0, -1],
+  cfgKeep: null,         // Demo-Flug (demo.js): Einstellungen vor der Demo, saveCfg speichert diese statt der Demo-Werte
   boomCam: false,        // Bild zeigt gerade eine Explosion von außen (render.js setzt es, Prompt 280): ohne Brillen-Effekte
   last: 0,               // Zeitstempel des letzten Bildes (Hauptschleife)
   scenRun: 'gates',      // Szenario des laufenden Flugs (cfg.scen ist die Auswahl im Menü)
@@ -147,7 +148,7 @@ export function loadBest() {
   try { const b = parseFloat(localStorage.getItem(bestKey())); if (b > 0) game.best = b; } catch (e) {}
 }
 loadBest();
-export function saveCfg() { try { localStorage.setItem(STORE_CFG, JSON.stringify(cfg)); } catch (e) {} }
+export function saveCfg() { try { localStorage.setItem(STORE_CFG, JSON.stringify(game.cfgKeep ? { ...cfg, ...game.cfgKeep } : cfg)); } catch (e) {} }   // Demo-Flug: dessen Einstellungen nicht speichern (cfgKeep, demo.js)
 // Gefundene Ostereier (Indizes in EGGS), eigener Speicher: bleibt beim Zurücksetzen der Einstellungen erhalten
 export const STORE_EGGS = 'fpvsim1.eggs';
 export const eggsFound = [];
