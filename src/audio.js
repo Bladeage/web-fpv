@@ -124,14 +124,29 @@ export function crashSound() {
   burst('lowpass', 1500, 0.45, 0.5, t);
   burst('bandpass', 3500, 0.2, 0.25, t + 0.03);
 }
-// Explosion der Sprengladung (Prompt 249): tiefer Schlag, breites Rauschen, kurzer Nachhall. Lauter und länger als der Absturz.
+// Rauschen durch einen Tiefpass, dessen Grenze von f0 nach f1 gleitet (Explosion: hell zu dumpf). Weicher Einsatz (att s),
+// dann exponentiell leiser. Schleife, weil der Hall länger dauert als der Rauschpuffer (2 s).
+function sweep(f0, f1, gain, dur, t, att = 0.004) {
+  const src = ac.createBufferSource(), fl = ac.createBiquadFilter(), g = ac.createGain();
+  src.buffer = noise; src.loop = true; fl.type = 'lowpass'; fl.Q.value = 0.4;
+  fl.frequency.setValueAtTime(f0, t); fl.frequency.exponentialRampToValueAtTime(f1, t + dur);
+  g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(gain, t + att); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+  src.connect(fl); fl.connect(g); g.connect(sfx);
+  src.start(t, Math.random()*1.5); src.stop(t + dur + 0.02);
+}
+// Explosion (Prompt 249, neu Prompt 280: allgemeiner Explosionsknall). Schichten: scharfer Knall (hohes Rauschen, 60 ms),
+// Druckstoß (Sinus 95 Hz, der auf 40 Hz fällt), Hauptknall (Rauschen von hell nach dumpf, 1,2 s), langes Grollen (2,4 s), zwei
+// leisere Echos (0,35 und 0,8 s später, dumpfer) und ein paar Splitter, die danach fallen. Längen und Pegel: Schätzung nach Gehör.
 export function boomSound() {
   if (!ac || !vol()) return;
   const t = ac.currentTime;
-  thump(70, 0.9, 0.6, t);
-  burst('lowpass', 900, 0.7, 0.9, t);
-  burst('bandpass', 2200, 0.3, 0.35, t + 0.02);
-  burst('lowpass', 400, 0.35, 1.4, t + 0.12);
+  burst('highpass', 1500, 0.55, 0.06, t);
+  thump(95, 1, 0.9, t);
+  sweep(2400, 160, 0.85, 1.2, t + 0.005);
+  sweep(500, 60, 0.45, 2.4, t + 0.04, 0.08);
+  sweep(900, 120, 0.22, 1.1, t + 0.35, 0.03);
+  sweep(600, 100, 0.1, 1.0, t + 0.8, 0.05);
+  for (let i = 0; i < 5; i++) burst('bandpass', 1800 + Math.random()*2500, 0.05 + Math.random()*0.05, 0.04, t + 0.25 + Math.random()*0.9);
 }
 // Ballon platzt: kurzer heller Knall, dann ein leises Flattern
 export function popSound() {

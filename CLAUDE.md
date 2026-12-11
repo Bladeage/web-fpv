@@ -1,7 +1,7 @@
 # Arbeitsregeln für Claude Code
 
 - Stand 01.12.2026: Feinschliff zum Release umgesetzt (F1 bis F4, Optik), echte Welt mit OpenStreetMap-Vektorkacheln nachgebessert, Fehlersuche mit 16 Korrekturen (`docs/pruefung-2026-12-01.md`). Offen ist die Abnahme durch den Nutzer nach `docs/test-liste.md`. Lies zuerst `docs/abschluss-2026-11-24.md` (mit Nachtrag 01.12.2026), dann `docs/pruefung-2026-12-01.md`, `docs/plan-feinschliff.md`, `docs/pruefung-2026-11-24.md` und `docs/plan-quellen.md` (Vorgeschichte: `docs/abschluss-2026-11-13.md`, `docs/handover-2026-11-11.md`, `docs/PLAN.md`, `docs/handover-2026-11-06.md`, `docs/handover-2026-10-30.md`).
-- Jeden Prompt des Nutzers gestrafft in `docs/prompt-historie.md` eintragen (Nr., Datum, Prompt, Ergebnis), auch Antworten auf Rückfragen. Mit dem nächsten Commit ablegen.
+- Jeden Prompt des Nutzers in `docs/prompt-historie.md` eintragen (Nr., Datum, Auftrag, Ergebnis), auch Antworten auf Rückfragen. Als klar formulierten Auftrag redigieren (Nutzer, 10.12.2026): gleicher Inhalt, keine Tippfehler, Umgangssprache oder Ausrutscher, Kurzantworten wie „1“ oder „merge“ als vollständigen Satz. Mit dem nächsten Commit ablegen.
 - Arbeite in Etappen. Pro Sitzung genau eine Etappe: umsetzen, prüfen, committen, kurz berichten, dann anhalten und auf Freigabe warten.
 - Keine Bibliotheken, keine externen Quellen, keine CDNs. Nur HTML, CSS, JavaScript und WebGL2. Build und Tests nur mit Node-Standardmodulen.
 - Die `.aspx`-Ausgabe muss reines ASCII sein und darf kein `<%` enthalten. Immer über den Konverter erzeugen (`npm run build` nutzt `tools/aspx.mjs`).

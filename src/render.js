@@ -2,7 +2,7 @@
 import { DEG, clamp, vAdd, vSub, vScale, vNorm, qMul, qAxis, qRot, mPersp, mMul, mIdent, mFromQT, mView, mLookAt, mInv } from './math.js';
 import { cfg, game, saveCfg, say, eggsFound, gfxLevel } from './state.js';
 import { COURSE, MeshBuilder, colliders, gates, rayBlocked, buildWorld, buildDrone, buildDisc, PROP_S } from './world.js';
-import { scen, buildScenario, scenHighlight, followLead, diff, chargeOn, booms, CHARGE, huntDrones, huntCars } from './scenario.js';
+import { scen, buildScenario, scenHighlight, followLead, diff, chargeOn, booms, CHARGE, huntDrones, huntCars, BOOM_CAM, boomView, boomCamEye, boomCamDir } from './scenario.js';
 import { BALLOON, BALLOON_COLORS } from './balloon.js';
 import { VEH_HALF } from './vehicles.js';
 import { aircraft, buildAircraftMesh, AIR_KIND } from './aircraft.js';
@@ -18,7 +18,7 @@ import { deLandAt } from './demap.js';
 import { meshGet, meshPut, meshStoreMB } from './rwstore.js';
 import { i3sAddL1, I3S_PHYS, i3sPhysBuild, i3sGroundAt, i3sTrisNear, i3sPhysList, I3S, i3sAdapt, i3sRoom, i3s, i3sWanted, i3sAddPage, i3sPlanes, i3sSelect, i3sEvict, i3sGeometry, i3sPageUrl, i3sGeoUrl, i3sTexUrl, i3sBytes, i3sNextUpload, i3sFailState } from './rwmesh.js';
 import { pilot, buildPilotMesh } from './pilot.js';
-import { rw, rwMesh, rwFarMesh, rwWaterMesh, rwFeatureMesh, rwModelMesh, rwMeshInput, solidH, rwNet } from './realworld.js';
+import { rw, rwMesh, rwFarMesh, rwWaterMesh, rwFeatureMesh, rwModelMesh, rwMeshInput, solidH, rwNet, rwSegHit } from './realworld.js';
 const tileGl = new Map();   // echte Welt, L5b: Netze und Luftbild je nachgeladener Kachel
 // Umgebung, die mitwandert (Prüfbericht Nr. 16): gezeichneter Stand (Mitte, Größe, Version) und der nächste im Aufbau
 const farAt = { cx: 0, cz: 0, size: 1, ver: -1 };
@@ -121,7 +121,7 @@ precision highp float;
 in vec3 vNor; in vec4 vCol; in vec3 vW;
 uniform vec3 uSun, uCam, uFog;
 uniform vec4 uOver;
-uniform float uFogD, uAlpha, uGfx, uSize;
+uniform float uFogD, uAlpha, uGfx, uSize, uGlow;
 uniform vec2 uOrigin;
 uniform sampler2D uGround, uFar;
 uniform float uVision, uHeat, uPhoto, uFarOn, uFarSize, uTime, uNight;
@@ -266,6 +266,7 @@ void main(){
       // Plastischer (Optik, Prompt 245): mehr Grün und Sättigung, oben heller und unten dunkler (nach der Flächenrichtung),
       // auf „Schön“ dazu ein Laubmuster. Werte Schätzung nach Augenmaß; vorher wirkten die Kronen blass und flach.
       c = mix(c, vec3(0.17, 0.29, 0.13), 0.28);
+      if (vCol.a > 0.085) c = mix(c, vec3(0.08, 0.17, 0.11), 0.45)*0.85;   // Nadelbaum (Alpha 0,09, Prompt 280): dunkler und bläulicher (Schätzung)
       if (uGfx > 0.5) {
         c = mix(vec3(dot(c, vec3(0.299, 0.587, 0.114))), c, 1.08)*mix(0.62, 1.04, clamp(n.y*0.5 + 0.5, 0.0, 1.0));
         if (full && dCam < 120.0) c *= 0.90 + 0.20*vnoise(vW.xz*2.3 + vW.y*1.7);
@@ -316,6 +317,7 @@ void main(){
   }
   // Lichtkennung Alpha 0,75 (Scheinwerfer, Rücklichter, später Laternen): nachts selbstleuchtend, am Tag normale Fläche
   if (uNight > 0.5 && vCol.a > 0.74 && vCol.a < 0.76) { float m = max(max(vCol.r, vCol.g), vCol.b); gEmit = pow(m, 2.2); gEmitC = vCol.rgb/max(m, 1e-3); gHeat = 0.6*m; }   // Stärke aus dem hellsten Farbanteil, gekrümmt: Lichtscheiben laufen zum Rand weich aus (sonst harte Kante)
+  if (uGlow > 0.0) { gEmit = uGlow; gEmitC = uOver.rgb; gHeat = min(uGlow, 1.0); }   // Feuer der Explosion leuchtet selbst (Prompt 280)
   if (uNight > 0.5) wGlint *= 0.3;   // Mond glänzt schwächer als die Sonne
   if (uGfx < 0.5) {
     c = mix(c, uOver.rgb, uOver.a);
@@ -637,7 +639,7 @@ function texAniso() { if (anisoGl.ext) gl.texParameterf(gl.TEXTURE_2D, anisoGl.e
 export function initGL() {
   anisoGl.ext = gl.getExtension('EXT_texture_filter_anisotropic');
   anisoGl.max = anisoGl.ext ? Math.min(8, gl.getParameter(anisoGl.ext.MAX_TEXTURE_MAX_ANISOTROPY_EXT)) : 0;
-  P = program(VS, FS, ['uVP', 'uModel', 'uSun', 'uCam', 'uFog', 'uOver', 'uFogD', 'uAlpha', 'uGfx', 'uSize', 'uOrigin', 'uGround', 'uVision', 'uHeat', 'uPhoto', 'uFar', 'uFarOn', 'uFarSize', 'uFarOrigin', 'uEdgeOpen', 'uTime', 'uNight', 'uSink']);
+  P = program(VS, FS, ['uVP', 'uModel', 'uSun', 'uCam', 'uFog', 'uOver', 'uFogD', 'uAlpha', 'uGfx', 'uSize', 'uOrigin', 'uGround', 'uVision', 'uHeat', 'uPhoto', 'uFar', 'uFarOn', 'uFarSize', 'uFarOrigin', 'uEdgeOpen', 'uTime', 'uNight', 'uSink', 'uGlow']);
   PM = program(MESH_VS, MESH_FS, ['uVP', 'uOff', 'uCam', 'uFog', 'uFogD', 'uSun', 'uNight', 'uGfx', 'uVision', 'uTex']);
   PS = program(SKY_VS, SKY_FS, ['uInv', 'uCam', 'uFog', 'uZen', 'uSun', 'uVision', 'uGfx', 'uTime', 'uJa0', 'uJb0', 'uJa1', 'uJb1', 'uNight']);
   PF = program(SKY_VS, FLARE_FS, ['uSunP', 'uK', 'uAsp']);
@@ -684,6 +686,7 @@ export let vh = innerHeight;
 export let inset = { t: 0, r: 0, b: 0, l: 0 };
 export let lastVP = null;
 export let lastCamQ = null;
+let boomCamT = -1, boomCamD = [0, 0, 1], lastEye = [0, 1, 0];   // Explosionskamera: Explosion, für die die Richtung gilt; Auge im Bild davor
 export let lastVf = 90*DEG;
 let dpr = 1;
 function readInsets() {
@@ -741,6 +744,49 @@ export function cycleVision() {
 }
 export function toggleCam() { cfg.cam = cfg.cam === 'fpv' ? 'chase' : 'fpv'; saveCfg(); say(cfg.cam === 'fpv' ? 'Drohnenkamera' : 'Verfolgerkamera', 1); }
 
+// Explosionen des Wirkmittels (Prompt 196, neu Prompt 280), Dauer CHARGE.fx. Ablauf je Explosion (Zeiten Schätzung):
+// Blitz (0,15 s), Feuerball aus 6 Teilen, die wachsen, steigen und von Gelb über Orange zu Dunkelrot werden (0,7 bis 1,2 s),
+// Rauch aus 9 Wolken, die dunkel beginnen, wachsen, steigen und mit dem Wind treiben (bis zum Ende), 14 Splitter auf Wurfbahnen,
+// die erst glühen und dann dunkel am Boden liegen, und nah am Boden ein Staubring, der sich schnell ausbreitet (0,5 s).
+// Lage und Größe der Teile kommen aus der Startzeit der Explosion: jede sieht etwas anders aus, ein Bild wie das nächste.
+function drawBooms() {
+  if (!flashMesh) { const m = new MeshBuilder(); m.blob([0, 0, 0], [1, 1, 1], [1, 1, 1]); flashMesh = upload(new Float32Array(m.d)); }
+  gl.bindVertexArray(flashMesh.vao); gl.enable(gl.BLEND); gl.depthMask(false);
+  const now = performance.now(), T = CHARGE.fx;
+  const put = (p, sx, sy, sz, c, al, glow, add) => {
+    const m = mFromQT([0, 0, 0, 1], p); m[0] *= sx; m[1] *= sx; m[2] *= sx; m[4] *= sy; m[5] *= sy; m[6] *= sy; m[8] *= sz; m[9] *= sz; m[10] *= sz;
+    gl.blendFunc(gl.SRC_ALPHA, add ? gl.ONE : gl.ONE_MINUS_SRC_ALPHA);
+    gl.uniformMatrix4fv(P.u.uModel, false, m); gl.uniform4f(P.u.uOver, c[0], c[1], c[2], 1); gl.uniform1f(P.u.uAlpha, Math.max(0, al));
+    gl.uniform1f(P.u.uGlow, glow); gl.uniform1f(P.u.uHeat, glow > 0 ? 1 : 0.35);
+    gl.drawArrays(gl.TRIANGLES, 0, flashMesh.count);
+  };
+  const mix3 = (a, b, k) => [a[0] + (b[0] - a[0])*k, a[1] + (b[1] - a[1])*k, a[2] + (b[2] - a[2])*k];
+  for (const b of booms) {
+    const t = (now - b.t)/1000; if (t < 0 || t > T) continue;
+    const rs = i => { const k = Math.sin((b.t % 1e5)*0.0137 + i*12.9898)*43758.5453; return k - Math.floor(k); }, p = b.p;
+    const g = solidH(p[0], p[2]), low = p[1] - g < 3;
+    if (low && t < 0.5) { const k = t/0.5; put([p[0], g + 0.15, p[2]], 1 + 22*k, 0.25 + 0.5*k, 1 + 22*k, [0.55, 0.5, 0.42], 0.4*(1 - k), 0, false); }   // Staubring
+    for (let i = 0; i < 9; i++) {   // Rauch
+      const t0 = 0.1 + 0.3*rs(i), f = (t - t0)/(T - t0); if (f <= 0) continue;
+      const o = [(rs(i + 20) - 0.5)*2.4, 0, (rs(i + 40) - 0.5)*2.4], up = 1 + 7*f*(0.7 + 0.6*rs(i + 60)), r = 1 + 3.5*f*(0.8 + 0.4*rs(i + 80));
+      put([p[0] + o[0]*(1 + 2*f) + 1.2*f, p[1] + up, p[2] + o[2]*(1 + 2*f) + 0.5*f], r, r*0.85, r, mix3([0.12, 0.11, 0.1], [0.45, 0.44, 0.43], f), 0.75*Math.min(1, f*6)*(1 - f*f), 0, false);
+    }
+    for (let i = 0; i < 6; i++) {   // Feuerball
+      const L = 0.7 + 0.5*rs(i + 100), f = t/L; if (f >= 1) continue;
+      const o = [(rs(i + 120) - 0.5)*2.4, (rs(i + 140) - 0.3)*1.5, (rs(i + 160) - 0.5)*2.4], r = (0.9 + 1.3*rs(i + 180))*(0.4 + 1.6*Math.sqrt(f));
+      const c = f < 0.5 ? mix3([1, 0.9, 0.55], [1, 0.45, 0.1], f*2) : mix3([1, 0.45, 0.1], [0.45, 0.1, 0.04], f*2 - 1);
+      put([p[0] + o[0]*(0.5 + f), p[1] + 0.3 + o[1] + 1.6*t, p[2] + o[2]*(0.5 + f)], r, r, r, c, 0.95*(1 - f*f), 1.6*(1 - f), true);
+    }
+    if (t < 0.15) { const k = t/0.15, r = 1.5 + 4.5*k; put([p[0], p[1] + 0.5, p[2]], r, r, r, [1, 0.95, 0.8], 0.9*(1 - k), 2.5, true); }   // Blitz
+    if (t < 1.8) for (let i = 0; i < 14; i++) {   // Splitter: Wurfbahn, bleiben am Boden liegen
+      const v = [(rs(i + 200) - 0.5)*14, 3 + 10*rs(i + 220), (rs(i + 240) - 0.5)*14], x = p[0] + v[0]*t, z = p[2] + v[2]*t;
+      const y = Math.max(solidH(x, z) + 0.06, p[1] + 0.3 + v[1]*t - 4.9*t*t), hot = Math.max(0, 1 - t/0.6), s = 0.07 + 0.08*rs(i + 260);
+      put([x, y, z], s, s, s, hot > 0 ? [1, 0.55 + 0.3*hot, 0.2] : [0.09, 0.08, 0.07], t < 1.4 ? 1 : (1.8 - t)/0.4, 1.4*hot, false);
+    }
+  }
+  gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
+  gl.depthMask(true); gl.disable(gl.BLEND); gl.uniform1f(P.u.uAlpha, 1); gl.uniform1f(P.u.uGlow, 0); gl.uniform4f(P.u.uOver, 0, 0, 0, 0); gl.uniform1f(P.u.uHeat, 0);
+}
 export function render(dt) {
   if (glLost.on || gl.isContextLost()) return;
   const sim = game.sim;
@@ -748,10 +794,23 @@ export function render(dt) {
   const W = glc.width, H = glc.height, asp = W/H;
   const hf = (cfg.fov || 110)*DEG;   // horizontales Blickfeld
   const vf = clamp(2*Math.atan(Math.tan(hf/2)/asp), 55*DEG, 120*DEG);
-  const near = rw.on ? (rw.far ? 0.1 : 0.06) : cfg.cam === 'fpv' ? 0.02 : 0.05;
+  const bv = game.started && game.state !== 'fly' ? boomView(performance.now()) : null;   // Explosion von außen zeigen (Prompt 280), auch in der Drohnenkamera
+  game.boomCam = !!bv;
+  const near = rw.on ? (rw.far ? 0.1 : 0.06) : cfg.cam === 'fpv' && !bv ? 0.02 : 0.05;
   const proj = mPersp(vf, asp, near, rw.on && rw.far ? 9000 : 1500);   // echte Welt mit Umgebung (L5a): Sicht bis 9 km, nahe Ebene 0,1 m (Tiefe bleibt fein)   // FPV: nahe Bildebene, sonst schneidet sie am Boden den Boden an. Echte Welt: 0,06 m, dreifach feinere Tiefe in der Ferne (Dächer, Wasser)
   let view, eye;
-  if (cfg.cam === 'fpv') {
+  if (bv) {
+    // Richtung einmal je Explosion: von der Seite, aus der die Drohne kam; Sicht frei von Gebäuden (echte Welt) oder Hindernissen
+    if (boomCamT !== bv.t) {
+      boomCamT = bv.t;
+      boomCamD = boomCamDir(bv.p, lastEye, (a, b) => { const c = vAdd(a, vScale(vSub(b, a), 0.85)); return rw.on ? rwSegHit(a, c) : rayBlocked(a, vSub(c, a), 1, colliders); });
+    }
+    const age = (performance.now() - bv.t)/1000, sk = BOOM_CAM.shake*Math.max(0, 1 - age/0.6);   // Druckwelle: kurzes Wackeln
+    eye = boomCamEye(bv.p, boomCamD, age, solidH);
+    if (sk > 0) eye = vAdd(eye, [(Math.random() - 0.5)*sk, (Math.random() - 0.5)*sk, (Math.random() - 0.5)*sk]);
+    view = mLookAt(eye, [bv.p[0], bv.p[1] + 1 + 2*Math.min(1, age/CHARGE.fx), bv.p[2]]);   // Blick folgt der aufsteigenden Wolke
+    lastCamQ = null;
+  } else if (cfg.cam === 'fpv') {
     let qc = qMul(sim.q, qAxis([1,0,0], cfg.tilt*DEG));
     if (sim.vib > 0.01 && game.state === 'fly') {   // Zittern durch Unwucht
       const k = Math.min(0.05, sim.vib*0.08);
@@ -779,6 +838,7 @@ export function render(dt) {
     view = mLookAt(eye, vAdd(sim.p, [0, 0.15, 0]));
     lastCamQ = null;
   }
+  if (!bv) lastEye = eye.slice();
   lastVf = vf;
   const vp = mMul(proj, view);
   lastVP = vp;
@@ -935,7 +995,7 @@ export function render(dt) {
     const add = (p, rx, rz, yaw) => { const g = rw.on ? solidH(p[0], p[2]) : 0, h = p[1] - g;
       if (h < 40) blobs.push([p[0] - S[0]/S[1]*h, p[2] - S[2]/S[1]*h, rx*(1 + h*0.03), rz*(1 + h*0.03), yaw, 0.5*Math.max(0, 1 - h/30), g]); };
     { const hg = sim.p[1] - (rw.on ? solidH(sim.p[0], sim.p[2]) : 0);   // eigener Schatten; im Kamerabild erst ab 0,5 m (am Boden deckte er den unteren Rand zu)
-      if (cfg.cam !== 'fpv' || (hg > 0.5 && hg < 20)) add(vSub(sim.p, [0, PHYS.foot, 0]), 0.2*PHYS.size, 0.2*PHYS.size, 0); }
+      if (!bv && (cfg.cam !== 'fpv' || (hg > 0.5 && hg < 20))) add(vSub(sim.p, [0, PHYS.foot, 0]), 0.2*PHYS.size, 0.2*PHYS.size, 0); }
     if (huntDrones()) for (const t of targets) add(t.p, 0.35, 0.35, 0);
     if (scen.id === 'hunt3') for (const t of aircraft) add(t.p, t.kind === 'hexa' ? 0.9 : 1.1, t.kind === 'hexa' ? 0.9 : 1.1, 0);
     if (huntCars()) for (const v of vehicles) add([v.x, v.y || 0, v.z], 1.15, 2.3, v.yaw);
@@ -1041,20 +1101,7 @@ export function render(dt) {
     }
     gl.uniform4f(P.u.uOver, 0, 0, 0, 0);
   }
-  // Explosionen des Wirkmittels (Prompt 196): Feuerball wächst und wird zu Rauch (Darstellung, Dauer CHARGE.fx)
-  if (booms.length) {
-    if (!flashMesh) { const m = new MeshBuilder(); m.blob([0, 0, 0], [1, 1, 1], [1, 1, 1]); flashMesh = upload(new Float32Array(m.d)); }
-    gl.bindVertexArray(flashMesh.vao); gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA); gl.depthMask(false);
-    const now = performance.now();
-    for (const b of booms) {
-      const k = (now - b.t)/1000/CHARGE.fx; if (k < 0 || k > 1) continue;
-      const fire = k < 0.35, r = fire ? 0.6 + 6*k : 2.2 + 2.5*k, c = fire ? [1, 0.55 + 0.3*(1 - k), 0.15] : [0.3, 0.3, 0.3];
-      const m = mFromQT([0, 0, 0, 1], [b.p[0], b.p[1] + (fire ? 0.3 : 0.8 + 3*k), b.p[2]]); for (const i of [0, 1, 2, 4, 5, 6, 8, 9, 10]) m[i] *= r;
-      gl.uniformMatrix4fv(P.u.uModel, false, m); gl.uniform4f(P.u.uOver, c[0], c[1], c[2], 1); gl.uniform1f(P.u.uAlpha, fire ? 0.9 : 0.55*(1 - k)); gl.uniform1f(P.u.uHeat, fire ? 1 : 0.3);
-      gl.drawArrays(gl.TRIANGLES, 0, flashMesh.count);
-    }
-    gl.depthMask(true); gl.disable(gl.BLEND); gl.uniform1f(P.u.uAlpha, 1); gl.uniform4f(P.u.uOver, 0, 0, 0, 0); gl.uniform1f(P.u.uHeat, 0);
-  }
+  if (booms.length) drawBooms();
   // Verkehr der echten Welt (S1): Zufallsautos auf den Straßen, Farbe je Auto, warmer Motor; nachts leuchten die Lichter (Alpha 0,75)
   if (traffic.cars.length) {
     gl.bindVertexArray(vehMesh.vao); gl.uniform1f(P.u.uHeat, 0.85);
@@ -1177,14 +1224,14 @@ export function render(dt) {
   gl.uniform1f(P.u.uHeat, 0.7);
   const md = mFromQT(sim.q, sim.p);
   for (const i of [0, 1, 2, 4, 5, 6, 8, 9, 10]) md[i] *= PHYS.size;   // Modell nach Drohnengröße
-  if (cfg.cam !== 'fpv') {
+  if (bv) {}   // Drohne ist mit der Ladung explodiert: nicht zeichnen
+  else if (cfg.cam !== 'fpv') {
     gl.uniform4f(P.u.uOver, 0, 0, 0, 0);
     gl.uniformMatrix4fv(P.u.uModel, false, md);
     gl.bindVertexArray(droneMesh.vao);
     gl.drawArrays(gl.TRIANGLES, 0, droneMesh.count);
-  }
-  if (cfg.cam !== 'fpv') drawProps(md, dt);
-  else if (cfg.propsView) drawPropsFpv(md, dt, vf, asp, eye, lastCamQ);
+    drawProps(md, dt);
+  } else if (cfg.propsView) drawPropsFpv(md, dt, vf, asp, eye, lastCamQ);
   drawFlare(vp, eye, asp, GFX, VIS, dt);
   meshInfo();
   gl.bindVertexArray(null);

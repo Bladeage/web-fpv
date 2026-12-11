@@ -253,8 +253,8 @@ export async function osmWoods(r, bbox, zone, net, light = false) {
       for (let i = 0, rest = 0; i + 1 < l.length; i++) { const dx = l[i + 1][0] - l[i][0], dz = l[i + 1][1] - l[i][1], d = Math.hypot(dx, dz); let t = rest; for (; t <= d; t += 8) out.points.push([l[i][0] + dx*t/(d || 1), l[i][1] + dz*t/(d || 1)]); rest = t - d; }
       continue;
     }
-    const to = tg.leisure === 'park' ? out.parks : out;
-    if (el.geometry) to.push(ring(el.geometry));
+    const to = tg.leisure === 'park' ? out.parks : out, leaf = { broadleaved: 1, needleleaved: 2 }[tg.leaf_type] || 0;   // Waldart (Prompt 280); mixed und ohne Angabe: 0
+    if (el.geometry) { const g = ring(el.geometry); g.leaf = leaf; to.push(g); }
     // Relation: der Umriss besteht oft aus mehreren Teilstücken. An gleichen Endpunkten zu Ringen zusammensetzen (Prüfung Geo Nr. 8);
     // vorher wurde jedes Teilstück ein eigener „Ring“ und der Wald blieb leer. Löcher (inner, Prompt 266: Seen im Wald) hängen als
     // holes an jedem äußeren Ring der Relation; woodTrees setzt dort keinen Baum.
@@ -274,7 +274,7 @@ export async function osmWoods(r, bbox, zone, net, light = false) {
       return rings;
     };
     const holes = join('inner');
-    for (const o of join('outer')) { o.holes = holes; to.push(o); }
+    for (const o of join('outer')) { o.holes = holes; o.leaf = leaf; to.push(o); }
   }
   return out;
 }

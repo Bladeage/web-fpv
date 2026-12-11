@@ -46,6 +46,15 @@ export class MeshBuilder {
       for (const [p, q, r] of [[a,ab,da],[ab,b,bd],[da,bd,d],[ab,bd,da]]) this.tri(P(p), P(q), P(r), col);
     }
   }
+  // Kegel (Nadelbaum, Prompt 280): Grundkreis um b mit Radius r, Spitze in der Höhe top, Unterseite leicht nach innen gewölbt
+  cone(b, r, top, seg, col) {
+    const P = i => { const a = i/seg*Math.PI*2 + b[0]*0.7; return [b[0] + Math.cos(a)*r, b[1], b[2] + Math.sin(a)*r]; };
+    const tip = [b[0], top, b[2]], under = [b[0], b[1] + (top - b[1])*0.12, b[2]];
+    for (let i = 0; i < seg; i++) {
+      const p = P(i), q = P(i + 1), mid = [(p[0] + q[0])/2 - b[0], 0.4*r, (p[2] + q[2])/2 - b[2]];
+      this.triOut(p, q, tip, mid, col); this.triOut(p, q, under, [mid[0], -r, mid[2]], col);
+    }
+  }
   // Dreieck mit Normale in Richtung out (nach außen)
   triOut(a, b, c, out, col) { if (vDot(vCross(vSub(b, a), vSub(c, a)), out) < 0) this.tri(a, c, b, col); else this.tri(a, b, c, col); }
   // Zylinder um Mitte c, Radius r, halbe Länge h entlang der Achse 'x', 'y' oder 'z', mit Deckeln
@@ -155,6 +164,16 @@ export function buildWorld() {
     addSolid(mb, [x, 1.5*s, z], [0.2*s, 1.5*s, 0.2*s], yaw, [0.36, 0.25, 0.16]);
     const crown = [x, 4.2*s, z], ch = [1.3*s, 1.5*s, 1.3*s];   // Kollision bleibt der Quader, sichtbar ist eine runde Krone
     const col = [0.17 + R()*0.05, 0.36 + R()*0.08, 0.16];
+    // Etwa jeder dritte ist ein Nadelbaum (Prompt 280): drei Kegel bis knapp über den Quader. Art aus der Position, nicht aus dem
+    // Zufallsgenerator: Lage und Kollision aller Bäume bleiben wie bisher.
+    const kn = Math.sin(x*7.31 + z*3.97)*43758.5453;
+    if (kn - Math.floor(kn) < 0.35) {
+      const cc = [col[0]*0.7, col[1]*0.72, col[2]*1.05];
+      for (const [b, rr, tp] of [[2.4, 1.45, 4.9], [3.3, 1.1, 5.5], [4.2, 0.75, 6.0]]) mb.cone([x, b*s, z], rr*s, tp*s, 8, cc);
+      colliders.push({ c: crown, h: ch, cs: Math.cos(yaw), sn: Math.sin(yaw) });
+      placed++;
+      continue;
+    }
     mb.blob(crown, [ch[0]*1.15, ch[1]*1.05, ch[2]*1.15], col);
     // zwei kleinere Teilkronen, Lage aus der Position (nicht aus dem Zufallsgenerator, damit die Welt gleich bleibt)
     const k = Math.sin(x*3.1 + z*1.7)*0.5 + 0.5, a2 = k*6.28;

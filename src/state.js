@@ -130,6 +130,7 @@ export const game = {
   throttle: 0,
   best: null,
   camPos: [0, 1.2, 3], camHeading: [0, 0, -1],
+  boomCam: false,        // Bild zeigt gerade eine Explosion von außen (render.js setzt es, Prompt 280): ohne Brillen-Effekte
   last: 0,               // Zeitstempel des letzten Bildes (Hauptschleife)
   scenRun: 'gates',      // Szenario des laufenden Flugs (cfg.scen ist die Auswahl im Menü)
   armed: true,           // scharf geschaltet: Motoren und Regler aktiv

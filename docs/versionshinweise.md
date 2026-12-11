@@ -2,6 +2,13 @@
 
 Die Version steht im Hauptmenü unten: `Version 1.<Zahl der Änderungen> (Datum)`. Dieselben Punkte zeigt das Programm unter „Neuerungen, Quellen und Lizenzen“ (`src/notes.js`).
 
+## Dezember 2026: Explosion und Mischwald
+
+- Nach dem Zünden zeigt das Bild die Explosion von außen, bis die nächste Drohne startet
+- Neue Explosion: Blitz, Feuerball, Rauchwolke, Splitter und Staubring; neuer Knall mit Grollen und Echo
+- Nadelbäume und Mischwald: reine und gemischte Bestände, an Häusern Laubbäume
+- Stamm und Krone der Bäume hängen wieder zusammen
+
 ## Dezember 2026: Einfachere Wahl
 
 - Schwierigkeit und Spielstil sind eine Wahl: Lernen, Mittel, Schwer

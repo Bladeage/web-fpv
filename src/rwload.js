@@ -173,6 +173,12 @@ export function findTrees(dgm, dom, roofs, n, bbox) {
   const nd = new Float32Array(n*n);
   for (let k = 0; k < n*n; k++) { const v = dom[k] - dgm[k]; nd[k] = mask[k] || !isFinite(v) ? 0 : Math.max(0, v); }   // ohne Wert: kein Baum
   const trees = [], R = 3;
+  // Waldart (Prompt 280): Bäume bis 20 bis 40 m an Gebäuden sind Laubbäume (Garten, Straße, Park; Schätzung: in Orten selten
+  // Nadelbäume), sonst offen (realworld.js mischt nach Ort). Raster etwa 20 m, belegt, wo ein Dach oder eine Dachecke liegt.
+  const gn = Math.ceil((bbox[2] - bbox[0])/20), G = (bbox[2] - bbox[0])/gn, town = roofMask(roofs, gn, bbox, 0);   // Dachflächen und Dachecken
+  for (const p of roofs) { const gi = Math.floor((p[0] - bbox[0])/G), gj = Math.floor((bbox[3] - p[1])/G); if (gi >= 0 && gi < gn && gj >= 0 && gj < gn) town[gj*gn + gi] = 1; }
+  const inTown = (x, z) => { const gi = Math.floor((x + half)/G), gj = Math.floor((z + half)/G);
+    for (let y = -1; y <= 1; y++) for (let k = -1; k <= 1; k++) if (gi + k >= 0 && gi + k < gn && town[(gj + y)*gn + gi + k]) return true; return false; };
   for (let j = R; j < n - R; j++) for (let i = R; i < n - R; i++) {
     const v = nd[j*n + i];
     if (!(v >= 3 && v <= 45)) continue;
@@ -182,9 +188,9 @@ export function findTrees(dgm, dom, roofs, n, bbox) {
       const w = nd[(j + y)*n + i + x];
       if (w > v || (w === v && (y < 0 || (y === 0 && x < 0)))) { top = false; break; }
     }
-    if (top) trees.push([(i + 0.5)*cell - half, (j + 0.5)*cell - half, v, Math.min(5, Math.max(1.5, v*0.3)), i, j]);
+    if (top) { const x = (i + 0.5)*cell - half, z = (j + 0.5)*cell - half; trees.push([x, z, v, Math.min(5, Math.max(1.5, v*0.3)), i, j, inTown(x, z) ? 1 : 0]); }
   }
-  return dropWires(trees, nd, n, cell).map(t => t.slice(0, 4));
+  return dropWires(trees, nd, n, cell).map(t => [t[0], t[1], t[2], t[3], t[6]]);   // fünfter Wert: Art (1 Laub, 0 offen)
 }
 // Freileitungen (Nutzer, Prompt 171: „Bäume auf den Straßen“ in Attendorn): Die Oberfläche enthält die Leiterseile, jeder Hochpunkt
 // darunter wurde ein Baum, quer über Straßen und Felder. Erkennung: Hochpunkt über 10 m, aber schmal (im Umkreis 3 Zellen weniger
@@ -195,26 +201,30 @@ export const RW_WIRE = { minH: 10, fill: 0.12, near: 3, need: 6, drop: 6, rounds
 // Bäume in Waldflächen (Prompt 229): Raster 12 m mit Versatz, Höhe 14 bis 24 m, Krone 0,3 x Höhe (Schätzung: Mischwald). polys: Ringe [x, z]
 // Löcher und Wasser (Nutzer, Prompt 266: Bäume auf dem Alpsee): Ein Ring kann holes tragen (Seen, Lichtungen); dort kein Baum.
 // polys.water: Gewässer (Ringe mit holes für Inseln); dort steht kein Baum, auch kein Park und kein einzelner Baum aus OSM.
+// Art (Prompt 280) als fünfter Wert: 1 Laub, 2 Nadel, 0 offen (realworld.js mischt dann nach Ort). Wald mit leaf_type aus Overpass
+// (Ring.leaf) bekommt seine Art; Parks, einzelne Bäume und Baumreihen sind Laubbäume (Schätzung: in Städten meist Laubbäume).
 export function woodTrees(polys, size) {
   const out = [], h = size/2;
   const inP = (x, z, r) => { let c = false; for (let i = 0, k = r.length - 1; i < r.length; k = i++) if ((r[i][1] > z) !== (r[k][1] > z) && x < r[k][0] + (z - r[k][1])*(r[i][0] - r[k][0])/(r[i][1] - r[k][1])) c = !c; return c; };
   const prep = L => (L || []).filter(r => r.length > 2).map(r => ({ r, b: r.reduce((b, [x, z]) => [Math.min(b[0], x), Math.max(b[1], x), Math.min(b[2], z), Math.max(b[3], z)], [1e9, -1e9, 1e9, -1e9]), holes: prep(r.holes) }));
-  const hit = (x, z, P) => P.some(e => x >= e.b[0] && x <= e.b[1] && z >= e.b[2] && z <= e.b[3] && inP(x, z, e.r) && !hit(x, z, e.holes));
+  const which = (x, z, P) => P.find(e => x >= e.b[0] && x <= e.b[1] && z >= e.b[2] && z <= e.b[3] && inP(x, z, e.r) && !hit(x, z, e.holes));
+  const hit = (x, z, P) => !!which(x, z, P);
   const P = prep(polys), K = prep(polys.parks), W = prep(polys.water), dry = (x, z) => !W.length || !hit(x, z, W);
   let s = 7;
   const rnd = () => (s = s*16807 % 2147483647)/2147483647;
   for (let z = 6 - h; z < h; z += 12) for (let x = 6 - h; x < h; x += 12) {
     const px = x + (rnd() - 0.5)*8, pz = z + (rnd() - 0.5)*8, ht = 14 + rnd()*10;
-    if (hit(px, pz, P) && dry(px, pz)) out.push([px, pz, ht, Math.min(5, ht*0.3)]);
+    const e = which(px, pz, P);
+    if (e && dry(px, pz)) out.push([px, pz, ht, Math.min(5, ht*0.3), e.r.leaf || 0]);
   }
   // Parks (Prompt 258): lockerer Bestand, Raster 26 m, Höhe 10 bis 20 m (Schätzung: Wiese mit Baumgruppen, etwa ein Fünftel vom Wald)
   if (K.length) for (let z = 13 - h; z < h; z += 26) for (let x = 13 - h; x < h; x += 26) {
     const px = x + (rnd() - 0.5)*18, pz = z + (rnd() - 0.5)*18, ht = 10 + rnd()*10;
-    if (hit(px, pz, K) && dry(px, pz)) out.push([px, pz, ht, Math.min(5, ht*0.3)]);
+    if (hit(px, pz, K) && dry(px, pz)) out.push([px, pz, ht, Math.min(5, ht*0.3), 1]);
   }
   // Einzelne Bäume und Baumreihen: echte Orte aus OpenStreetMap. Höhe 9 bis 16 m, Krone 0,35 x Höhe (Schätzung: Straßenbaum; die Höhe
   // steht in OSM nur selten). Höchstens 8 000 je Gebiet (Schätzung, damit das Bild flüssig bleibt).
-  for (const [px, pz] of (polys.points || []).slice(0, 8000)) if (Math.abs(px) < h && Math.abs(pz) < h && dry(px, pz)) { const ht = 9 + rnd()*7; out.push([px, pz, ht, Math.min(5, ht*0.35)]); }
+  for (const [px, pz] of (polys.points || []).slice(0, 8000)) if (Math.abs(px) < h && Math.abs(pz) < h && dry(px, pz)) { const ht = 9 + rnd()*7; out.push([px, pz, ht, Math.min(5, ht*0.35), 1]); }
   return out;
 }
 export function dropWires(trees, nd, n, cell) {
@@ -596,7 +606,7 @@ export function rwPack(a, dgm, dom, bld, dop, woods = null) {
   ids.forEach((v, k) => { b16[pts.length*3 + k] = v; });
   bld.info.forEach((f, k) => { b16[pts.length*3 + ids.length + k] = bldClass(f.fn) + (f.roof === '1000' ? 16 : 0); });
   const trees = dom ? findTrees(dgm.data, dom, bld.roof, n, a.bbox) : woods ? woodTrees(woods, a.bbox[2] - a.bbox[0]) : [], t16 = new Int16Array(trees.length*4);
-  trees.forEach((tr, k) => t16.set(tr.map(v => Math.round(v*10)), k*4));
+  trees.forEach((tr, k) => { t16.set(tr.slice(0, 4).map(v => Math.round(v*10)), k*4); t16[k*4 + 3] += (tr[4] || 0)*1000; });   // Art im Kronenradius (+1000 x Art)
   Object.assign(meta, { roofTris: bld.roof.length/3, wallTris: bld.wall.length/3, buildings: nb, trees: trees.length });
   return { meta, q, b16, t16, dop, info: bld.info };
 }

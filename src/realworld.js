@@ -235,7 +235,7 @@ async function rwFetch(a, srcs, say, signal, opt, store) {
   return rwFetchArea(a, srcs, get, text, say, opt);
 }
 // Eingaben für rwModelMesh (Netz der Gebäude und Bäume einer Kachel), ohne den Rest der Kachel: geht an den Worker
-export const rwMeshInput = S => ({ tris: S.tris, nr: S.nr, bldId: S.bldId, bldInfo: S.bldInfo, trees: S.trees.map(t => ({ x: t.x, z: t.z, y0: t.y0, r: t.r, boxes: t.boxes.map(b => ({ c: b.c, h: b.h })) })) });
+export const rwMeshInput = S => ({ tris: S.tris, nr: S.nr, bldId: S.bldId, bldInfo: S.bldInfo, trees: S.trees.map(t => ({ x: t.x, z: t.z, y0: t.y0, r: t.r, k: t.k, boxes: t.boxes.map(b => ({ c: b.c, h: b.h })) })) });
 // Luftbild des Höhendienstes (Nutzer, Prompt 173): Kacheln in Breite und Länge holen (rwwms), entzerren im Hauptprogramm
 // (rw.photoWarp aus menu.js, Canvas; ohne sie und ohne Bildebene: null, dann schattiertes Relief). px Bildpunkte je Seite, klein
 // gehalten, weil der Partner langsam liefert (gemessen etwa 5,6 s je Kachel 256 x 256): Startgebiet und Kacheln 2 m, Umgebung 25 m.
@@ -723,6 +723,28 @@ export function rwModels(b16, t16, wetBits = rw.water) {
 // Geprüft wird nicht nur die Spitze: Sie liegt im 2-m-Raster der Oberfläche (±1 m unscharf), darum auch 8 Punkte in 1,5 m
 // Abstand. Dazu: Liegt Wasser im Kronenkreis und der Fuß unter dessen Spiegel, steht der Baum im Flussbett (Uferböschung,
 // Brückenrand); Nutzer sah Stämme im Wasser (Monschau: 49 Spitzen, dazu etwa 30 Kronen von 3 031).
+// Waldarten (Nutzer, Prompt 280: bisher nur Laubbäume). Die Vektorkacheln von OpenFreeMap kennen keine Waldart (geprüft
+// 11.12.2026: Ebene landcover hat nur class und subclass), das Oberflächenmodell nur die Höhe. Overpass liefert leaf_type, wo es in
+// OpenStreetMap steht; dann kommt die Art mit dem Baum (t16, Kronenradius + 1000 x Klasse: 1 Laub, 2 Nadel). Sonst Mischung nach
+// Ort: Bestände von einigen hundert Metern, etwa 20 % der Fläche rein Laub, 20 % rein Nadel, der Rest gemischt in Gruppen,
+// insgesamt etwa halb und halb (Schätzung; nachgerechnet mit 250 000 Punkten, Anteil Nadel 0,50).
+export const TREE_MIX = { big: 320, mid: 120, lo: 0.35, hi: 0.65, clump: 45 };
+const forestHash = (i, j) => { const k = Math.sin(i*127.1 + j*311.7)*43758.5453; return k - Math.floor(k); };
+function forestNoise(x, z) {
+  const i = Math.floor(x), j = Math.floor(z), fx = x - i, fz = z - j, u = fx*fx*(3 - 2*fx), v = fz*fz*(3 - 2*fz);
+  return (forestHash(i, j)*(1 - u) + forestHash(i + 1, j)*u)*(1 - v) + (forestHash(i, j + 1)*(1 - u) + forestHash(i + 1, j + 1)*u)*v;
+}
+// Anteil Nadelbäume am Ort (0 bis 1) und die Art eines Baums. cls aus den Daten: 1 Laub, 2 Nadel, sonst nach Ort.
+export function coniferShare(x, z) {
+  const M = TREE_MIX, n = forestNoise(x/M.big, z/M.big)*0.7 + forestNoise(x/M.mid + 5.3, z/M.mid + 1.7)*0.3;
+  const t = clamp((n - M.lo)/(M.hi - M.lo), 0, 1);
+  return t*t*(3 - 2*t);
+}
+export function treeConifer(x, z, cls = 0) {
+  if (cls === 1 || cls === 2) return cls === 2;
+  const m = coniferShare(x, z), g = forestNoise(x/TREE_MIX.clump + 9.1, z/TREE_MIX.clump + 3.7) - 0.5;   // Gruppen im Mischwald
+  return forestHash(Math.round(x*10), Math.round(z*10)) < clamp(m + g*2.4*m*(1 - m), 0, 1);
+}
 export function rwTileModels(b16, t16, meta, dx, dy, dz, hAt, wet = () => false) {
   if (!rw.show.bld) meta = { ...meta, roofTris: 0, wallTris: 0, buildings: 0 };   // Ebenen (Reiter „Debug“)
   if (!rw.show.trees) t16 = [];
@@ -737,14 +759,16 @@ export function rwTileModels(b16, t16, meta, dx, dy, dz, hAt, wet = () => false)
     return false;
   };
   for (let k = 0; k + 3 < t16.length; k += 4) {
-    const x = t16[k]/10 + dx, z = t16[k + 1]/10 + dz, h = t16[k + 2]/10, r = t16[k + 3]/10;
+    const x = t16[k]/10 + dx, z = t16[k + 1]/10 + dz, h = t16[k + 2]/10, cls = Math.floor(t16[k + 3]/1000), con = treeConifer(x, z, cls);
+    const r = (t16[k + 3] - cls*1000)/10*(con ? 0.6 : 1);   // Nadelbaum schlanker: Krone 0,6 x so breit (Schätzung: Fichte)
     if (wet(x, z)) continue;
     const y0 = hAt(x, z);
     if (wetTree(x, z, r, y0)) continue;
-    const ch = Math.min(h*0.65, Math.max(2, h - 1.5));   // Krone: obere zwei Drittel, Stamm darunter (Schätzung)
-    trees.push({ x, z, y0, h, r, boxes: [
+    // Krone: Laubbaum obere zwei Drittel, Nadelbaum drei Viertel (reicht tiefer herab), Stamm darunter (Schätzung)
+    const ch = Math.min(h*(con ? 0.75 : 0.65), Math.max(2, h - 1.5)), cr = r*(con ? 0.65 : 0.8);
+    trees.push({ x, z, y0, h, r, k: con ? 1 : 0, boxes: [
       { c: [x, y0 + (h - ch)/2, z], h: [0.15 + h*0.006, (h - ch)/2, 0.15 + h*0.006], cs: 1, sn: 0 },   // Stamm
-      { c: [x, y0 + h - ch/2, z], h: [r*0.8, ch/2, r*0.8], cs: 1, sn: 0 } ] });                     // Krone
+      { c: [x, y0 + h - ch/2, z], h: [cr, ch/2, cr], cs: 1, sn: 0 } ] });                             // Krone
   }
   return { tris, nr: meta.roofTris, bldId, bldInfo, trees };
 }
@@ -829,14 +853,32 @@ export function rwModelMesh(S = rw.main) {
   }
   const bark = [0.32, 0.24, 0.17];
   for (const tr of S.trees) {
-    const [st, cr] = tr.boxes, w = st.h[0], y1 = st.c[1] + st.h[1], y0 = tr.y0 - 0.3;
+    // Stamm bis in die Krone hinein (Laubbaum 40 %, Nadelbaum 85 % ihrer Höhe), oben schmaler. Vorher endete er an der
+    // Unterkante der Krone, ihr unterster Punkt lag 5 % höher: Stamm und Krone hingen nicht zusammen (Nutzer, Prompt 280).
+    const [st, cr] = tr.boxes, w = st.h[0], y0 = tr.y0 - 0.3, y0c = cr.c[1] - cr.h[1], hc = 2*cr.h[1], con = tr.k === 1;
+    const y1 = y0c + hc*(con ? 0.85 : 0.4), wt = w*0.6;
     for (const [dx, dz, ex, ez] of [[-1, -1, 1, -1], [1, -1, 1, 1], [1, 1, -1, 1], [-1, 1, -1, -1]]) {
-      const p = [tr.x + dx*w, y0, tr.z + dz*w], q = [tr.x + ex*w, y0, tr.z + ez*w];
-      tri(p, q, [q[0], y1, q[2]], bark, 1, false); tri(p, [q[0], y1, q[2]], [p[0], y1, p[2]], bark, 1, false);
+      const p = [tr.x + dx*w, y0, tr.z + dz*w], q = [tr.x + ex*w, y0, tr.z + ez*w], pt = [tr.x + dx*wt, y1, tr.z + dz*wt], qt = [tr.x + ex*wt, y1, tr.z + ez*wt];
+      tri(p, q, qt, bark, 1, false); tri(p, qt, pt, bark, 1, false);
+    }
+    const r = tr.r, rot = tr.x*0.7 + tr.z*1.3, N = 8;
+    const ringAt = (f, rr) => Array.from({ length: N }, (_, i) => { const a = rot + i*2*Math.PI/N; return [tr.x + Math.cos(a)*rr, y0c + f*hc, tr.z + Math.sin(a)*rr]; });
+    if (con) {
+      // Nadelbaum: drei gestapelte Kegel (Unterkante, Radius, Spitze als Anteil der Krone), Unterseite leicht nach innen gewölbt.
+      // Alpha 0,09 (Laub 0,08): der Shader färbt ihn dunkler und bläulicher. Gleich viele Dreiecke wie der Laubbaum (48).
+      const col = [0.14, 0.26, 0.17];
+      for (const [b, rr, tp] of [[0, 1, 0.55], [0.3, 0.75, 0.8], [0.55, 0.5, 1]]) {
+        const R0 = ringAt(b, r*rr), apex = [tr.x, y0c + tp*hc, tr.z], under = [tr.x, y0c + (b + 0.1)*hc, tr.z];
+        for (let i = 0; i < N; i++) {
+          const j = (i + 1) % N;
+          tri(R0[j], R0[i], apex, col, 0.09, true, [1.05 + b, 1.05 + b, 1 + tp]);   // Wind wie beim Laubbaum: unten 1,05, Spitze 2
+          tri(R0[i], R0[j], under, col, 0.09, false, [1.05 + b, 1.05 + b, 1.1 + b]);
+        }
+      }
+      continue;
     }
     // Krone rund: acht Seiten, Ringe auf 20, 45, 75 % der Höhe (Radius 0,8 / 1 / 0,7), Spitze und Unterseite leicht gewölbt
-    const y0c = cr.c[1] - cr.h[1], hc = 2*cr.h[1], r = tr.r, rot = tr.x*0.7 + tr.z*1.3, col = [0.3, 0.4, 0.25], N = 8;
-    const ringAt = (f, rr) => Array.from({ length: N }, (_, i) => { const a = rot + i*2*Math.PI/N; return [tr.x + Math.cos(a)*rr, y0c + f*hc, tr.z + Math.sin(a)*rr]; });
+    const col = [0.3, 0.4, 0.25];
     const R = [ringAt(0.2, r*0.8), ringAt(0.45, r), ringAt(0.75, r*0.7)], bot = [tr.x, y0c + 0.05*hc, tr.z], top = [tr.x, y0c + hc, tr.z];
     // Länge der Normale je Punkt = 1 + Höhenanteil (Unterseite 0,05, Ringe 0,2 / 0,45 / 0,75, Spitze 1): der Shader lässt die
     // Krone damit im Wind schwingen, gemeinsame Punkte bewegen sich gleich (keine Risse)

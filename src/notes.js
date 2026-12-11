@@ -3,6 +3,11 @@
 
 // Neueste zuerst: [Überschrift, [Punkte]]
 export const NOTES = [
+  ['Dezember 2026: Explosion und Mischwald', [
+    'Nach dem Zünden zeigt das Bild die Explosion von außen, bis die nächste Drohne startet',
+    'Neue Explosion: Blitz, Feuerball, Rauchwolke, Splitter und Staubring; neuer Knall mit Grollen und Echo',
+    'Nadelbäume und Mischwald: reine und gemischte Bestände, an Häusern Laubbäume',
+    'Stamm und Krone der Bäume hängen wieder zusammen']],
   ['Dezember 2026: Einfachere Wahl', [
     'Schwierigkeit und Spielstil sind eine Wahl: Lernen, Mittel, Schwer',
     'Lernen mit Ballons, Lernhilfen und durch Hindernisse; Mittel ohne Ballons; Schwer ohne Hilfen',
