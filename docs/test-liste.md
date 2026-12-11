@@ -84,6 +84,7 @@ Je Ort: laden, 2 Minuten fliegen, mindestens 2 km vom Start weg.
 - [ ] Straßen und Wald aus OpenStreetMap erscheinen einige Sekunden nach dem Laden. Auf Straßen fahren Autos, sie biegen an Kreuzungen ab.
 
 **Zusätzlich, wenn Zeit ist**
+- [ ] Erfurt („50.978, 11.029“) und Hamburg („53.551, 9.993“): Luftbild des Landes, nicht das grobe Satellitenbild. Auf der Karte sind beide Länder gelb.
 - [ ] Brandenburg, Waldgebiet: Der Ort lädt, auch wenn dort keine Gebäude-Kachel liegt.
 - [ ] Netz aus und einen neuen Ort laden: Die Meldung nennt die Ursache und was zu tun ist.
 - [ ] Taktisch, Aufklärung an einem Ort mit Fluss: Ein Boot zählt als Ziel.

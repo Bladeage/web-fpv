@@ -35,7 +35,7 @@ Einzelheiten je Auftrag in `docs/prompt-historie.md`, für Spieler in `docs/vers
 ## Offen
 
 1. **Abnahme durch den Nutzer** nach `docs/test-liste.md`. Neu seit dem 01.12.2026: A7d bis A7h (Einschlag, Überspringen), A16 bis A18 mit A17a und A17b (Demo-Flug), C6a (Demo mit Funke).
-2. **PR #26** (andere Sitzung, 25.11.2026, Entwurf): Gebäude aus OpenStreetMap über Overpass und Luftbild für Thüringen und Hamburg. Liegt 43 Commits hinter `main`. Die Gebäude sind inzwischen durch die Vektorkacheln (PR #33) abgedeckt, das Luftbild für Thüringen und Hamburg nicht. Nicht gemergt: Entscheidung beim Nutzer (übernehmen und anpassen, nur das Luftbild übernehmen oder schließen).
+2. **PR #26** (andere Sitzung, 25.11.2026): erledigt am 11.12.2026 (Prompt 290). Das Luftbild für Thüringen und Hamburg ist übernommen, der Rest war durch die Vektorkacheln (PR #33) überholt. PR #26 ist geschlossen.
 3. **Demo-Flug, Etappe „Start im Leerlauf“** (Demo startet von selbst nach einigen Minuten im Hauptmenü): nicht umgesetzt. Offen sind Welt und Ort für den Selbststart.
 4. **Nicht mit echtem Gerät geprüft:** Demo mit Funke (Schwelle 15 % je Achse ist geschätzt), Bildrate der echten Welt auf einer echten Grafikkarte (B8), die übrigen Punkte aus `docs/abschluss-2026-11-24.md`, Abschnitt „Offen“, Punkt 2.
 5. **Offene Punkte der Fehlersuche** vom 01.12.2026 (`docs/pruefung-2026-12-01.md`): Punkt 3 (Neustart während „Neue Drohne kommt gleich“) ist mit PR #42 zum Teil erledigt: R, Tippen und die Funke holen nach 1 s die nächste Drohne, statt den Auftrag neu zu starten. Der Knopf Neustart oben startet den Auftrag weiter neu (vermutlich gewollt, Entscheidung beim Nutzer). Die übrigen Punkte sind unverändert offen.

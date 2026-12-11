@@ -55,7 +55,7 @@ Ausgaben: `dist/fpvsim.html` und `dist/fpvsim.aspx` (für SharePoint, reines ASC
 
 ## Für die Entwicklung
 
-- Stand 11.12.2026: Feinschliff zum Release, danach echte Welt nachgebessert, Fehlersuche, Schwierigkeit als eine Wahl, Einschlag mit Explosion, schnellere echte Welt und der versteckte Demo-Flug. Zusammenfassung und offene Punkte in `docs/abschluss-2026-12-11.md` (davor `docs/abschluss-2026-11-24.md`). Versionshinweise: `docs/versionshinweise.md`. Test-Liste für echte Geräte: `docs/test-liste.md`.
+- Stand 11.12.2026: Feinschliff zum Release, danach echte Welt nachgebessert, Fehlersuche, Schwierigkeit als eine Wahl, Einschlag mit Explosion, schnellere echte Welt, der versteckte Demo-Flug und Luftbild für Thüringen und Hamburg. Zusammenfassung und offene Punkte in `docs/abschluss-2026-12-11.md` (davor `docs/abschluss-2026-11-24.md`). Versionshinweise: `docs/versionshinweise.md`. Test-Liste für echte Geräte: `docs/test-liste.md`.
 - Fehlersuche: `docs/pruefung-2026-12-01.md`. Bildrate der echten Welt: `docs/leistung-2026-12-11.md`. Plan des Feinschliffs: `docs/plan-feinschliff.md`.
 - Prüfung der Funktionen: `docs/pruefung-2026-11-24.md`. Funktionsprüfung zum Abschluss (25.11.2026): `docs/pruefung-2026-11-25.md`. Quellen der echten Welt: `docs/plan-quellen.md`.
 - Früherer Abschluss (13.11.2026): `docs/abschluss-2026-11-13.md`
