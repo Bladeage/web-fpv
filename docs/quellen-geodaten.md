@@ -110,7 +110,7 @@ Lizenz: dl-de/by-2-0 (Transparenzportal)
 | Basis-DLM | nicht gefunden |
 | Gebäude | `LoD2-DE_HH_2023-04-01.zip`, 689 MB, 784 Dateien `LoD2_32_<e>_<n>_1_HH.xml`, Kompression Deflate64 |
 | Höhe | `dgm1_2x2km_xyz_hh_<Datum>.zip` |
-| Luftbild | DOP20 als JPEG-Jahres-ZIPs |
+| Luftbild | DOP20 als JPEG-Jahres-ZIPs. Eingebaut ist stattdessen der WMS `geodienste.hamburg.de/wms_dop_zeitreihe_belaubt` (Prompt 290, `docs/plan-quellen.md`) |
 
 ### Hessen (HVBG)
 
@@ -226,6 +226,7 @@ Status: nicht geprüft.
 - Der alte Downloadhost `geoportal.geoportal-th.de/hsdwnld` meldet „noch nicht verfügbar“.
 - Lizenz laut Forum seit 2026-09-14 CC BY 4.0 statt dl-de/by-2-0. Die Metadaten sind uneinheitlich.
 - Nur von Hand im Browser klärbar.
+- Luftbild: WMS `www.geoproxy.geoportal-th.de/geoproxy/services/DOP`, Ebene `th_dop`, offen mit CORS, eingebaut (Prompt 290, `docs/plan-quellen.md`).
 
 ## Wie die Quellen gespeichert, geändert und geprüft werden
 
@@ -311,7 +312,7 @@ Tests im Repo laufen nur mit erfundenen Daten und ohne Netz. Eine Adresse, die e
 | Berlin | ja | nein | ja | nein |
 | Brandenburg | ja | ja | ja | nein |
 | Bremen | nein | nein | nein | vermutet (NI-Datei) |
-| Hamburg | nein | nein | nein | nein |
+| Hamburg | nein | ja (WMS, Prompt 290) | nein | nein |
 | Hessen | nein | nein | nein | nein |
 | Mecklenburg-Vorpommern | mit Anpassung | mit Anpassung | mit Anpassung | nein |
 | Niedersachsen | ja | ja | ja | ja |
@@ -321,4 +322,4 @@ Tests im Repo laufen nur mit erfundenen Daten und ohne Netz. Eine Adresse, die e
 | Sachsen | mit Anpassung | mit Anpassung | mit Anpassung | nein |
 | Sachsen-Anhalt | nein | nein | nein | ja |
 | Schleswig-Holstein | nein | nein | nein | nein |
-| Thüringen | nicht geprüft | nicht geprüft | nicht geprüft | nicht geprüft |
+| Thüringen | nicht geprüft | ja (WMS, Prompt 290) | nicht geprüft | nicht geprüft |

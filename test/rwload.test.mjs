@@ -253,7 +253,8 @@ test('Karte: Stufe je Land (Prompt 256): grau, rot, gelb, grün, blau; gesperrte
   const lvl = id => { const s = RW_SOURCES.find(x => x.id === id); return rwLandLevel(s, s.land === 'Nordrhein-Westfalen'); };
   assert.equal(lvl('nrw'), 4, 'NRW blau'); assert.equal(lvl('mv'), 3, 'Mecklenburg-Vorpommern grün');
   for (const id of ['ni', 'rp']) assert.equal(lvl(id), 3, id + ' grün: Gebäude, Bäume aus OSM-Wald');
-  for (const id of ['bw', 'sl', 'by', 'hb', 'he', 'sh', 'sn']) assert.equal(lvl(id), 2, id + ' gelb');
+  for (const id of ['bw', 'sl', 'by', 'hb', 'he', 'sh', 'sn', 'th', 'hh']) assert.equal(lvl(id), 2, id + ' gelb');
+  assert.equal(new Set(RW_SOURCES.filter(s => s.land).map(s => s.land)).size, 16, 'alle 16 Bundesländer in der Liste (Prompt 290)');
   assert.equal(lvl('st'), 0, 'Sachsen-Anhalt dunkelgrau: Luftbild für Browser gesperrt, keine Höhen');
   assert.equal(rwLandLevel({ dgm: {}, dop: {} }), 1, 'nur Luftbild und Höhe: rot');
   assert.equal(rwLandLevel({ dgm: null, dop: null }), 0);

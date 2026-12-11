@@ -66,7 +66,7 @@ Folgerungen (gesichert, aus den Messwerten):
 | Berlin | Liste: ZIP mit XYZ (17 MB je 4 km²). Lesbar mit neuem XYZ-Leser | Ersatz: WMS suchen | Liste: ZIP, lesbar | keins |
 | Brandenburg | Liste: ZIP mit TIFF, lesbar nach Q1 | Ersatz: WMS suchen (Kachel 91 MB zu groß) | Liste: ZIP, lesbar | keins |
 | Bremen | Ersatz: WCS suchen, sonst weltweit | Ersatz: WMS suchen | keins | vermutet in der Datei von Niedersachsen |
-| Hamburg | Ersatz: WCS suchen, sonst weltweit | Ersatz: WMS suchen | Liste: Deflate64, nicht lesbar | keins |
+| Hamburg | Ersatz: WCS suchen, sonst weltweit | Ersatz: WMS DOP (eingebaut, Prompt 290) | Liste: Deflate64, nicht lesbar | keins |
 | Hessen | Ersatz: WCS suchen, sonst weltweit | Ersatz: WMS suchen | Liste: nur Kreis-ZIP | anderes Schema |
 | Mecklenburg-Vorpommern | Liste: TIFF 16 MB je 4 km², ohne Range, lesbar | Ersatz: WMS suchen | Liste: ZIP, CORS noch prüfen | keins |
 | Niedersachsen | Liste: STAC und COG, lesbar nach Q1 | Liste: COG mit JPEG, Übersicht 0,4 m | Liste: S3, lesbar (groß) | Liste: ZIP, Schema prüfen |
@@ -76,7 +76,7 @@ Folgerungen (gesichert, aus den Messwerten):
 | Sachsen | Liste gesperrt (CORS). Ersatz: WCS suchen | Ersatz: WMS suchen | Liste gesperrt | Liste gesperrt |
 | Sachsen-Anhalt | Ersatz: WCS suchen, sonst weltweit | Ersatz: WMS (laut Liste vorhanden) | keins | Liste: ZIP, Schema prüfen |
 | Schleswig-Holstein | Ersatz: WCS suchen, sonst weltweit | Ersatz: WMS suchen | keins | keins |
-| Thüringen | nicht geprüft (Captcha) | nicht geprüft | nicht geprüft | nicht geprüft |
+| Thüringen | nicht geprüft (Captcha) | Ersatz: WMS DOP (eingebaut, Prompt 290) | nicht geprüft | nicht geprüft |
 
 ## Delta weltweit
 
@@ -163,7 +163,7 @@ Gemessen mit `Origin` unserer Seite: Fähigkeiten, `GetMap` 256² und 4096² (JP
 Nachtrag 25.11.2026: Der Dienst von Sachsen-Anhalt schickt `Access-Control-Allow-Origin` doppelt, Browser lehnen das Bild ab. Das Programm nimmt dort Sentinel-2, bis der Dienst das ändert (`docs/pruefung-2026-11-25.md`).
 
 
-- Nicht gefunden oder nicht offen: Hamburg (alle geprüften Adressen 404), Thüringen (WMS verlangt Rechte: „Missing WMS:GetMap right“; WCS-Fähigkeiten da, Abdeckung nicht geprüft), WCS für Bayern, Baden-Württemberg, Bremen, Hessen, Schleswig-Holstein, Saarland, Sachsen, Sachsen-Anhalt (geprüfte Adressen 404).
+- Nicht gefunden oder nicht offen: Hamburg (alle geprüften Adressen 404), Thüringen (WMS verlangt Rechte: „Missing WMS:GetMap right“; WCS-Fähigkeiten da, Abdeckung nicht geprüft; beide Luftbilder später gefunden, siehe Abschnitt „Luftbild Thüringen und Hamburg“), WCS für Bayern, Baden-Württemberg, Bremen, Hessen, Schleswig-Holstein, Saarland, Sachsen, Sachsen-Anhalt (geprüfte Adressen 404).
 - Code: Quellen ohne `dgm` (nur Luftbild) nehmen die Höhen der Welt-Quelle; `dop.max` begrenzt die Bildgröße; Umgebung mit Luftbild des Landes. Im Browser geladen und geflogen: Berlin 33 s, München 24 s, Frankfurt 39 s (die Zeit geht vor allem in das Luftbild 4096², 2,5 bis 12 MB je Dienst).
 - Die XYZ-Kacheln von Berlin nutzt keine Vorlage mehr. Der Leser bleibt (Q1, getestet); bei Platznot zuerst entfernen (etwa 1 KB).
 
@@ -213,3 +213,12 @@ Nachtrag 25.11.2026: Der Dienst von Sachsen-Anhalt schickt `Access-Control-Allow
 - **Datenstand (Prompt 265):** Jede Beschreibung eines Orts oder einer Kachel trägt `dv` (`RW_DV` in `src/rwload.js`, derzeit 4). Ein alter Stand ohne Gebäude oder ohne Bäume (`rwStale`) lädt von selbst neu. Ohne Netz bleibt der alte Stand.
 - **Löcher in Flächen (Prompt 266):** Wald und Parks sind in OpenStreetMap oft Flächen mit Löchern (Seen, Lichtungen). Die Löcher zählen jetzt, in den Vektorkacheln und bei Overpass. Gewässer aus den Kacheln sperren zusätzlich alle Bäume. Gemessen am Alpsee: vorher 191 Bäume im Wasser, nachher 0.
 - **Wasser (Prompt 269):** Wo die Quelle kein Basis-DLM hat, kommt die Wasser-Ebene aus den Gewässern der Kacheln (Ebene `water`). Zeitweise trockene Gewässer zählen nicht. Damit gibt es dort Absturz ins Wasser, Boote und keinen Startplatz im See. Datenstand 4: Orte mit OpenFreeMap laden einmal neu.
+
+## Luftbild Thüringen und Hamburg (Prompt 290, 11.12.2026, aus PR #26)
+
+- Gefunden in einer anderen Sitzung (PR #26, Prompt 253, 25.11.2026). Übernommen wurde nur das Luftbild; die Gebäude aus PR #26 sind durch die Vektorkacheln (PR #33) abgedeckt. PR #26 ist geschlossen.
+- Thüringen: `https://www.geoproxy.geoportal-th.de/geoproxy/services/DOP`, Ebene `th_dop`, © GDI-Th, CC BY 4.0.
+- Hamburg: `https://geodienste.hamburg.de/wms_dop_zeitreihe_belaubt`, Ebene `dop_zeitreihe_belaubt`, Freie und Hansestadt Hamburg, LGV, dl-de/by-2-0. Größtes Bild 4 000 px (`max`).
+- Gemessen am 11.12.2026 mit `Origin` unserer Seite, beide CORS `*`, JPEG: Hauptgebiet 1 km (Thüringen 4 096 px, 3,3 MB, 12 s; Hamburg 4 000 px, 2,8 MB, 9 s), Kachel 1 km mit 2 048 px (1 bis 1,1 MB, 4 bis 5 s), Umgebung 10 km mit 2 048 px (1,2 und 1,7 MB, 4 bis 5 s).
+- Folge: Beide Länder sind auf der Karte gelb statt grau (Luftbild mit Bäumen aus OpenStreetMap). Höhen kommen weiter aus der Welt-Quelle. Damit hat jedes der 16 Länder mindestens einen eigenen Dienst in der Liste.
+- Im Test-Browser von `bladeage.github.io` aus abgerufen: beide Bilder kommen an und lassen sich lesen (1 024 px). Quelle je Punkt in Node geprüft: Erfurt und Jena `th`, Hamburg `hh`. Nicht im Browser geflogen.

@@ -62,7 +62,11 @@ export const RW_SOURCES = [{
   ['he', 'Hessen', 'https://www.gds-srv.hessen.de/cgi-bin/lika-services/ogc-free-images.ows', 'he_dop_rgb', 'HVBG, Nutzung frei (HVGG § 24)', 3000],
   ['sh', 'Schleswig-Holstein', 'https://dienste.gdi-sh.de/WMS_SH_DOP20col_OpenGBD', 'sh_dop20_rgb', '© GeoBasis-DE/LVermGeo SH/CC BY 4.0'],
   ['sn', 'Sachsen', 'https://geodienste.sachsen.de/wms_geosn_dop-rgb/guest', 'sn_dop_020', 'GeoSN 2026, dl-de/by-2-0'],
-  ['st', 'Sachsen-Anhalt', 'https://www.geodatenportal.sachsen-anhalt.de/wss/service/ST_LVermGeo_DOP_WMS_OpenData/guest', 'lsa_lvermgeo_dop20_2', 'GeoBasis-DE / LVermGeo ST 2026, dl-de/by-2-0', 0, true]   // blocked: Dienst schickt den CORS-Kopf doppelt, Browser lehnen ab (gemessen 25.11.2026)
+  ['st', 'Sachsen-Anhalt', 'https://www.geodatenportal.sachsen-anhalt.de/wss/service/ST_LVermGeo_DOP_WMS_OpenData/guest', 'lsa_lvermgeo_dop20_2', 'GeoBasis-DE / LVermGeo ST 2026, dl-de/by-2-0', 0, true],   // blocked: Dienst schickt den CORS-Kopf doppelt, Browser lehnen ab (gemessen 25.11.2026)
+  // Thüringen und Hamburg (aus PR #26, Prompt 253; übernommen Prompt 290): GetMap mit Origin unserer Seite geprüft am 25.11. und
+  // 11.12.2026, CORS *, JPEG. Hamburg: größtes Bild 4000 px, große Übersichten sperrt der Dienst (dann Sentinel-2).
+  ['th', 'Thüringen', 'https://www.geoproxy.geoportal-th.de/geoproxy/services/DOP', 'th_dop', '© GDI-Th, CC BY 4.0'],
+  ['hh', 'Hamburg', 'https://geodienste.hamburg.de/wms_dop_zeitreihe_belaubt', 'dop_zeitreihe_belaubt', 'Freie und Hansestadt Hamburg, LGV, dl-de/by-2-0', 4000]
 ].map(([id, land, url, layer, attribution, max, blocked]) => ({ id, name: land + ' (Luftbild)', land, crs: 'EPSG:25832', dgm: null, roads: OSM_ROADS, dop: blocked ? { url, layer, max: max || 0, blocked: true } : { url, layer, max: max || 0 }, attribution })),
 {
   // WMS-Höhendienst (Etappe W2, docs/plan-gelaende-wms.md): Höhen eines OGC-WMS in EPSG:4326, etwa vom Rechner einer DIS-Übung.
