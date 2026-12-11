@@ -194,7 +194,7 @@ export function drawHud() {
   c.clearRect(0, 0, W, H);
   if (game.paused) { setGlFilter(''); return; }
   const lq = signal.lq, q = signal.video;
-  const fpv = cfg.cam === 'fpv', analog = cfg.video === 'analog';
+  const fpv = cfg.cam === 'fpv' && !game.boomCam, analog = cfg.video === 'analog';   // Explosionskamera: Bild von außen, ohne Brille
   if (fpv && analog) drawAnalog(c, W, H, q);
   else if (fpv && cfg.video === 'digital') drawDigital(c, W, H, q);
   else setGlFilter('');

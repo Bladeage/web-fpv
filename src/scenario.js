@@ -174,8 +174,35 @@ export const FOLLOW = { dMin: 4, dMax: 12, hMin: 1.5, hMax: 10, need: 30 };
 // Berührung) zündet sie: Ziel getroffen, Explosion, die Drohne ist verbraucht. Ein Absturz zündet sie ohne Treffer. Nach delay
 // Sekunden startet eine neue Drohne mit vollem Akku und neuer Ladung; Zeit und Treffer laufen weiter. mass: Anteil der Drohnenmasse
 // (Schätzung: Last etwa ein Drittel der Startmasse); fx: Dauer der Explosion im Bild (s). Nur Darstellung und Spiel, keine Wirkung.
-export const CHARGE = { mass: 0.3, delay: 1.5, fx: 1.4, arm: 10 };   // arm: scharf ab so viel m über Grund, einmal je Drohne (Nutzer, Prompt 226)
+// Prompt 280: delay 1,5 -> 2,5 s und fx 1,4 -> 2,4 s, damit die Explosion in der Außenansicht (BOOM_CAM) zu sehen ist.
+export const CHARGE = { mass: 0.3, delay: 2.5, fx: 2.4, arm: 10 };   // arm: scharf ab so viel m über Grund, einmal je Drohne (Nutzer, Prompt 226)
 export const booms = [];   // Explosionen für die Darstellung: { p, t (performance.now) }
+// Explosionskamera (Nutzer, Prompt 280): Nach dem Zünden zeigt das Bild die Explosion von außen, bis die nächste Drohne startet
+// (CHARGE.delay), auch in der Drohnenkamera. Die Kamera steht auf der Seite, von der die Drohne kam, und fährt in ease Sekunden
+// von d0 auf d1 Meter zurück und von h0 auf h1 Meter hoch. Steht ein Gebäude oder Hindernis im Weg, dreht sie um den Punkt
+// (bis 180°). clear: Mindestabstand zum Boden. Zahlen: Schätzung, so dass der Feuerball (bis etwa 5 m) ganz ins Bild passt.
+export const BOOM_CAM = { d0: 4, d1: 12, h0: 1.5, h1: 5, ease: 0.8, clear: 1.5, shake: 0.35 };
+export function boomCamEye(p, dir, age, groundAt = () => -1e9) {
+  const C = BOOM_CAM, k = Math.min(1, Math.max(0, age)/C.ease), e = 1 - (1 - k)*(1 - k), d = C.d0 + (C.d1 - C.d0)*e;
+  const x = p[0] + dir[0]*d, z = p[2] + dir[2]*d;
+  return [x, Math.max(p[1] + C.h0 + (C.h1 - C.h0)*e, groundAt(x, z) + C.clear), z];
+}
+// Richtung (waagrecht, Länge 1) vom Explosionspunkt p zur Kamera. from: Auge im Bild davor; blocked(a, b): Sicht a -> b verdeckt?
+export function boomCamDir(p, from, blocked = () => false) {
+  let dx = from ? from[0] - p[0] : 0, dz = from ? from[2] - p[2] : 1, l = Math.hypot(dx, dz);
+  if (l < 0.3) { dx = 0; dz = 1; l = 1; }
+  dx /= l; dz /= l;
+  for (const a of [0, 0.6, -0.6, 1.2, -1.2, 1.9, -1.9, Math.PI]) {
+    const c = Math.cos(a), sn = Math.sin(a), d = [dx*c - dz*sn, 0, dx*sn + dz*c], e = boomCamEye(p, d, BOOM_CAM.ease);
+    if (!blocked(e, p)) return d;
+  }
+  return [dx, 0, dz];
+}
+// Jüngste Explosion, solange die Außenansicht gilt (sonst null). now: performance.now()
+export function boomView(now) {
+  const b = booms[booms.length - 1];
+  return b && now - b.t >= 0 && now - b.t < CHARGE.delay*1000 ? b : null;
+}
 // Welche Ziele der Auftrag hat (F2: „Gemischt“ = hunt4 hat Fahrzeuge und Drohnen; die Aufklärung nutzt die Fahrzeuge mit)
 export const huntDrones = () => scen.id === 'hunt' || scen.id === 'hunt4';
 export const huntCars = () => scen.id === 'hunt2' || scen.id === 'hunt4' || scen.id === 'recon';

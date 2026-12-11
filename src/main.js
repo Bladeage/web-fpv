@@ -56,10 +56,10 @@ function combat() {
   const s = game.sim, armed = !!s.armed, u = vb.contact;   // erst ab 10 m scharf (Prompt 226)
   if (game.state === 'fly' && u) {
     const name = disBaseInfo(u.base).name;
-    if (armed) { vbDetonate(s.p, u, s.v); boomed = true; fx.boom(); crash('Sprengladung gezündet: ' + name + ' getroffen'); }
+    if (armed) { vbDetonate(s.p, u, s.v); boomed = true; if (!chargeOn()) chargeBoom(s.p); crash('Sprengladung gezündet: ' + name + ' getroffen'); }
     else if (cfg.dmg !== 'off' && Math.hypot(...s.v) > 2) crash('An ' + name + ' geprallt');
   }
-  if (armed && !boomed && game.state === 'crashed') { vbDetonate(s.p, null, s.v); boomed = true; fx.boom(); }
+  if (armed && !boomed && game.state === 'crashed') { vbDetonate(s.p, null, s.v); boomed = true; if (!chargeOn()) chargeBoom(s.p); }   // Bild und Ton (Prompt 280); im Taktischen Flug macht das chargeStep
 }
 // Wirkmittel im Taktischen Flug (Prompt 196): Absturz zündet die Ladung (Explosion), nach kurzer Zeit kommt eine neue Drohne
 let chargeSeen = 0;
