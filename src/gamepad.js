@@ -75,7 +75,7 @@ export function updGamepad() {
       if (btn) { if (press) gpAct.mode(cfg.mode === 'acro' ? 'angle' : 'acro'); }
       else if (on !== was) gpAct.mode(on ? 'acro' : 'angle');
     }
-    if (fn === 'reset' && on && !was) respawn();
+    if (fn === 'reset' && on && !was) { if (task.hold()) task.skip(); else respawn(); }
     if (fn === 'cam' && on && !was) gpAct.cam();
     if (fn === 'vision' && on !== was && (on || !btn)) gpAct.vision();   // Taste: jeder Druck; Schalter: jedes Umlegen
     if (fn === 'rewind' && on && !was) gpAct.rewind();
@@ -83,6 +83,6 @@ export function updGamepad() {
   }
   // Nach einem Absturz startet jede (nicht belegte) Taste neu
   const b = pad.buttons.some((x, i) => x.pressed && !used.has(i));
-  if (b && !gp.btn && (game.state === 'crashed' || game.state === 'done') && !game.paused && !task.hold()) respawn();
+  if (b && !gp.btn && (game.state === 'crashed' || game.state === 'done') && !game.paused) { if (task.hold()) task.skip(); else respawn(); }   // gezündet: überspringt die Wartezeit (Prompt 285)
   gp.btn = b;
 }

@@ -2,7 +2,7 @@
    Ein verbundenes Gamepad überschreibt beides (siehe updTouch). */
 import { clamp } from './math.js';
 import { cfg, game, kb, tch, inp, keys, ptr, say, saveCfg, keyOf, keyFns, keyLearn } from './state.js';
-import { respawn, toggleArm, rewind, toggleFreeze, touchKind } from './physics.js';
+import { respawn, toggleArm, rewind, toggleFreeze, touchKind, task } from './physics.js';
 import { gp } from './gamepad.js';
 import { hud, vw, vh, toggleCam, cycleVision } from './render.js';
 import { toggleMenu, setMode } from './menu.js';
@@ -17,7 +17,7 @@ addEventListener('keydown', e => {
   if (e.repeat) return;
   keys.add(e.code);
   for (const fn of fns) {
-    if (fn === 'reset') respawn();
+    if (fn === 'reset') { if (task.hold()) task.skip(); else respawn(); }   // gezündete Ladung: R überspringt die Wartezeit (Prompt 285)
     if (fn === 'cam') toggleCam();
     if (fn === 'vision') cycleVision();
     if (fn === 'mode') { setMode(cfg.mode === 'acro' ? 'angle' : 'acro'); say(cfg.mode === 'acro' ? 'Acro' : 'Angle', 1); }
@@ -56,6 +56,7 @@ hud.addEventListener('pointerdown', e => {
   touchUI = true;
   const kind = touchKind();   // neuer Auftrag, Neustart, warten oder Knüppel (physics.js, getestet)
   if (kind === 'new' || kind === 'restart') { respawn(); return; }
+  if (kind === 'skip') { task.skip(); return; }
   if (kind === 'wait') return;
   // Nicht scharf: die Knüppel bleiben bedienbar (Fehler aus der Prüfung, gemeldet in Prompt 249: jede Berührung fing das Scharfschalten ab;
   // stand das Gas nicht auf null, ging weder Scharfschalten noch Gas wegnehmen). Scharf geschaltet wird über den Knopf oben.

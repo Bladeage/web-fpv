@@ -176,7 +176,7 @@ export const FOLLOW = { dMin: 4, dMax: 12, hMin: 1.5, hMax: 10, need: 30 };
 // (Schätzung: Last etwa ein Drittel der Startmasse); fx: Dauer der Explosion im Bild (s). Nur Darstellung und Spiel, keine Wirkung.
 // Prompt 280: delay 1,5 -> 2,5 s und fx 1,4 -> 2,4 s, damit die Explosion in der Außenansicht (BOOM_CAM) zu sehen ist.
 // Prompt 283: delay und fx 5 s, damit man Feuerball, Rauch und Wrack in Ruhe ansehen kann (Schätzung).
-export const CHARGE = { mass: 0.3, delay: 5, fx: 5, arm: 10 };   // arm: scharf ab so viel m über Grund, einmal je Drohne (Nutzer, Prompt 226)
+export const CHARGE = { mass: 0.3, delay: 5, fx: 5, arm: 10, skip: 1 };   // skip: ab so viel s nach der Zündung lässt sich die Wartezeit überspringen (Prompt 285)   // arm: scharf ab so viel m über Grund, einmal je Drohne (Nutzer, Prompt 226)
 export const booms = [];   // Explosionen für die Darstellung: { p, t, h, from, q, seed, obj } (Zeiten: performance.now)
 // Explosionskamera (Nutzer, Prompt 280, neu Prompt 283): Nach dem Treffer gleitet das Bild von dort, wo es war (Drohnenkamera
 // oder Verfolgerkamera), in ease Sekunden zurück auf d1 Meter Abstand und h1 Meter Höhe über dem Einschlag und blickt darauf.
@@ -245,8 +245,13 @@ function chargeArm() { if (!game.sim.armed && chargeLeft() === 0) { game.sim.arm
 const chargeWait = () => chargeOn() && !!game.sim.armed && game.state === 'crashed' && !st.done;
 // Nach dem Zünden: neue Drohne fällig? Liefert true, wenn jetzt eine neue Drohne starten soll (Aufrufer setzt sie an den Start).
 export function chargeDue(now = performance.now()) {
-  return chargeWait() && now - (game.sim.crashT || 0) > CHARGE.delay*1000;
+  return chargeWait() && (!!game.sim.skip || now - (game.sim.crashT || 0) > CHARGE.delay*1000);
 }
+// Wartezeit überspringen (Nutzer, Prompt 285): R, Tippen oder eine Taste an der Funke holt die nächste Drohne sofort, aber erst
+// CHARGE.skip Sekunden nach der Zündung. So beendet ein Tastendruck, der noch vom Anflug stammt, den Einschlag nicht aus Versehen.
+// Auftrag, Treffer und Zeit bleiben wie bei der normalen Wartezeit.
+export const chargeCanSkip = (now = performance.now()) => chargeWait() && now - (game.sim.crashT || 0) > CHARGE.skip*1000;
+export function chargeSkip(now = performance.now()) { if (!chargeCanSkip(now)) return false; game.sim.skip = true; return true; }
 export function chargeNext() { st.drones++; game.tries++; game.payload = CHARGE.mass*PHYS.mass; }
 export const chargeDrones = () => st.drones;
 const lead = { s: 0, t: 0, x: 0, y: 0, z: 0, yaw: 0, ok: false, dist: 0, trail: [], trailT: 0, route: null };
@@ -594,7 +599,7 @@ const TASKS = {
   vbs:     { check() {}, collide: null },
   real:    { check() {}, collide: null }
 };
-task.reset = reset; task.hold = chargeWait;
+task.reset = reset; task.hold = chargeWait; task.canSkip = chargeCanSkip; task.skip = chargeSkip;
 
 // Szenario wählen. Danach respawn() aufrufen. real: in der echten Welt (Freiflug „real“ immer; Ringe ab Etappe T2)
 export function setScenario(id, real = id === 'real') {

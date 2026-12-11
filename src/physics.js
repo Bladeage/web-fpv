@@ -116,7 +116,7 @@ export function cellOcv(soc) {
 export const fx = { beep() {}, vibrate() {}, hit() {}, crash() {}, pop() {}, boom() {} };   // Ton und Vibration, setzt main.js
 // Aufgabe des aktiven Szenarios. Vorgabe ist der Torkurs; scenario.js tauscht sie aus.
 // check(a, b, h): Fortschritt prüfen. collide(h): eigene Hindernisse, true bei Absturz. reset(): bei Neustart.
-export const task = { check: checkGate, collide: null, reset() {}, hold: () => false, early: false, gateExtra: 0 };   // gateExtra: Tor zählt so viele m neben der Öffnung (Stufe)   // early: vor Boden und Hindernissen prüfen
+export const task = { check: checkGate, collide: null, reset() {}, hold: () => false, canSkip: () => false, skip: () => false, early: false, gateExtra: 0 };   // gateExtra: Tor zählt so viele m neben der Öffnung (Stufe)   // early: vor Boden und Hindernissen prüfen
 
 function newSim() {
   return {
@@ -167,7 +167,8 @@ export function respawnDrone(fresh = false) {
 // Nicht scharf geschaltet gilt 'stick': die Knüppel bleiben bedienbar, scharf geschaltet wird über den Knopf.
 export function touchKind(now = performance.now()) {
   if (game.state === 'done') return 'new';
-  if (game.state === 'crashed') return task.hold() || now - game.sim.crashT <= 400 ? 'wait' : 'restart';
+  // Gezündete Ladung (task.hold): erst warten, nach CHARGE.skip Sekunden überspringt die Berührung die Wartezeit (Prompt 285)
+  if (game.state === 'crashed') return task.hold() ? (task.canSkip(now) ? 'skip' : 'wait') : now - game.sim.crashT <= 400 ? 'wait' : 'restart';
   return 'stick';
 }
 export function toggleArm() {
