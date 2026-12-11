@@ -7,10 +7,11 @@
      (bis 70 MB je km²) bleiben so ganz im Worker; zurück kommen nur die gepackten Felder.
    - 'far': rwload.rwFetchFar (Umgebung 10 x 10 km um eine neue Mitte, wandert mit der Drohne).
    - 'modelMesh': realworld.rwModelMesh für eine Kachel (Gebäude und Bäume, bis 160 ms in der Innenstadt).
+   - 'modelMeshes': dazu die fernen Bäume (realworld.rwModelMeshes, Detailstufen).
    - 'roads': Straßenflächen (ALKIS-WFS) laden und in Mittellinien umwandeln (rwroads.js, etwa 0,2 s je km²).
    Abbruch: Nachricht { cancel: id }. */
 import { rwFetchArea, rwFetchFar } from './rwload.js';
-import { rwNet, rwModelMesh, netStat } from './realworld.js';
+import { rwNet, rwModelMesh, rwModelMeshes, netStat } from './realworld.js';
 import { RW_STORE } from './rwstore.js';
 import { rwRoadsFetch } from './rwroads.js';
 
@@ -31,6 +32,7 @@ export async function wkRun(m, signal, post) {
   if (m.job === 'far') { const f = await rwFetchFar(m.a, m.src, rwNet(signal).get); return { out: f, tr: wkTransfer(f.q, f.dop) }; }   // Umgebung, die mitwandert
   if (m.job === 'roads') return { out: await rwRoadsFetch(m.r, m.bbox, rwNet(signal)), tr: [] };   // Straßen eines Gebiets (S2)
   if (m.job === 'modelMesh') { const v = rwModelMesh(m.S); return { out: v, tr: [v.buffer] }; }
+  if (m.job === 'modelMeshes') { const r = rwModelMeshes(m.S); return { out: r, tr: [r.full.buffer, r.low.buffer] }; }   // mit fernen Bäumen (Prompt 282)
   throw new Error('Unbekannter Auftrag ' + m.job);
 }
 export function wkMain() {

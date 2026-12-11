@@ -2,6 +2,12 @@
 
 Die Version steht im Hauptmenü unten: `Version 1.<Zahl der Änderungen> (Datum)`. Dieselben Punkte zeigt das Programm unter „Neuerungen, Quellen und Lizenzen“ (`src/notes.js`).
 
+## Dezember 2026: Schneller mit weiter Sicht
+
+- Echte Welt: Was nicht im Bild ist, wird nicht gezeichnet
+- Ferne Bäume einfacher, fernes Gelände gröber; die Grenzen hängen vom Gerät ab
+- Mit 3 x 3 km Kacheln etwa ein Viertel der Dreiecke von vorher
+
 ## Dezember 2026: Explosion und Mischwald
 
 - Nach dem Zünden zeigt das Bild die Explosion von außen, bis die nächste Drohne startet

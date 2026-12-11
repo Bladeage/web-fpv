@@ -491,13 +491,55 @@ export function rwMesh(step = 2, far = 1500, T = null) {
     let f = 0; for (const [a, b] of DIP5) if (wet(x + a, z + b)) f++;
     v.set([x, rwSampleH(x, z) - WATER_DIP*f/5, z, n[0], n[1], n[2], 0.35, 0.50, 0.27, 0], o);
   }
+  // Feine Nummern in Blöcken von etwa RW_LOD.chunk Metern (Prompt 282): je Block ein Bereich (parts: x0, z0, x1, z1, a, n), damit
+  // render.js Blöcke außerhalb des Bildes weglässt. Alle in derselben Stufe: keine Spalten.
   let t = 0;
-  for (let j = 0; j < k - 1; j++) for (let i = 0; i < k - 1; i++) {
-    const a = j*k + i, b = a + 1, c = a + k, d = c + 1;
-    idx.set([a, c, b, b, c, d], t); t += 6;   // gegen den Uhrzeigersinn von oben gesehen
+  const parts = [], cut = [0];
+  for (let i = 1; i < k - 1; i++) if (Math.floor((pos[i] - pos[1])/RW_LOD.chunk) !== Math.floor((pos[i - 1] - pos[1])/RW_LOD.chunk) && i > 1) cut.push(i);
+  cut.push(k - 1);
+  for (let bj = 0; bj + 1 < cut.length; bj++) for (let bi = 0; bi + 1 < cut.length; bi++) {
+    const a0 = t;
+    for (let j = cut[bj]; j < cut[bj + 1]; j++) for (let i = cut[bi]; i < cut[bi + 1]; i++) {
+      const a = j*k + i, b = a + 1, c = a + k, d = c + 1;
+      idx.set([a, c, b, b, c, d], t); t += 6;   // gegen den Uhrzeigersinn von oben gesehen
+    }
+    parts.push({ x0: pos[cut[bi]] + ox, z0: pos[cut[bj]] + oz, x1: pos[cut[bi + 1]] + ox, z1: pos[cut[bj + 1]] + oz, a: a0, n: t - a0 });
   }
-  return { v, idx };
+  // Grobe Stufe für ferne Kacheln (Prompt 282): dieselben Ecken, jeder zweite Messpunkt, der Rand bleibt (idx2, etwa ein Viertel
+  // der Dreiecke). Am Rand hängt eine Schürze 3 m nach unten (Ecken in skirt, Nummern ab k*k): Sie deckt die feinen Spalten zur
+  // feinen Nachbarkachel, deren Randpunkte zwischen den groben liegen.
+  const sel = [0]; for (let i = 1; i < k - 1; i += 2) sel.push(i); if (sel[sel.length - 1] !== k - 1) sel.push(k - 1);
+  const q = sel.length, edges = [sel.map(i => i), sel.map(i => (k - 1)*k + i), sel.map(j => j*k), sel.map(j => j*k + k - 1)];
+  const skirt = new Float32Array(4*q*10), idx2 = new Uint32Array((q - 1)*(q - 1)*6 + 4*(q - 1)*6);
+  t = 0;
+  for (let j = 0; j < q - 1; j++) for (let i = 0; i < q - 1; i++) {
+    const a = sel[j]*k + sel[i], b = sel[j]*k + sel[i + 1], c = sel[j + 1]*k + sel[i], d = sel[j + 1]*k + sel[i + 1];
+    idx2.set([a, c, b, b, c, d], t); t += 6;
+  }
+  edges.forEach((E, e) => E.forEach((src, n) => {
+    const o = (e*q + n)*10; skirt.set(v.subarray(src*10, src*10 + 10), o); skirt[o + 1] -= 3;
+    if (n) { const a = E[n - 1], b = src, c = k*k + e*q + n - 1, d = k*k + e*q + n; idx2.set([a, c, b, b, c, d], t); t += 6; }
+  }));
+  return { v, idx, idx2, skirt, parts };
 }
+
+// Beide Stufen auf einmal (Worker-Auftrag 'modelMeshes'): full = lod 0, low = lod 1, nb = Ecken der Gebäude in full
+// chunks: je Stück x0, z0 (Ecke), f0..f1 Ecken in full, l0..l1 in low (beide Netze in derselben Reihenfolge)
+export function rwModelMeshes(S = rw.main) {
+  const i0 = { nb: 0, chunks: [] }, i1 = { chunks: [] }, full = rwModelMesh(S, 0, i0), low = rwModelMesh(S, 1, i1);
+  return { full, low, nb: i0.nb, chunks: i0.chunks.map((c, i) => ({ x0: c.x0, z0: c.z0, f0: c.a, f1: c.b, l0: i1.chunks[i].a, l1: i1.chunks[i].b })) };
+}
+// Sichtprüfung (Prompt 282): Liegt der Quader lo..hi (Ecken [x, y, z]) ganz außerhalb einer der Ebenen P (wie i3sPlanes: Normale
+// nach innen, d), ist er nicht zu sehen. Vorher wurden alle Kacheln jedes Bild gezeichnet, auch hinter der Kamera.
+export function rwBoxSeen(P, lo, hi) {
+  for (const p of P) if (p[0]*(p[0] > 0 ? hi[0] : lo[0]) + p[1]*(p[1] > 0 ? hi[1] : lo[1]) + p[2]*(p[2] > 0 ? hi[2] : lo[2]) + p[3] < 0) return false;
+  return true;
+}
+// Abstand in der Ebene von (x, z) zum Rechteck um (cx, cz) mit halber Seite h (0 = darin): wählt die Detailstufe einer Kachel
+export const rwRectDist = (x, z, cx, cz, h) => Math.hypot(Math.max(0, Math.abs(x - cx) - h), Math.max(0, Math.abs(z - cz) - h));
+// Grenzen der Detailstufen in m (Abstand zur Kachel). tree: volle Bäume bis hier, treeFar: ferne Bäume bis hier, danach keine;
+// ground: feines Gelände bis hier, danach jeder zweite Messpunkt. device.js setzt die Werte je Geräteklasse (Schätzung).
+export const RW_LOD = { tree: 300, treeFar: 1600, ground: 350, chunk: 250 };   // chunk: Stücke für Bäume und Gelände (m, fest)
 
 // Netz der Umgebung (L5a): Messpunkte alle 25 m über 10 km, außen ein Rand bis 15 km; Zellen im Gebiet fehlen (dort liegt
 // das feine Netz, die Ränder treffen sich genau auf Messpunkten). Ecken wie rwMesh (Ort, Normale, Farbe, Alpha 0 = Boden).
@@ -512,13 +554,20 @@ export function rwFarMesh(edge = RW_FAR_EDGE) {
     const x = pos[i], z = posZ[j], n = sampleN(x, z);
     v.set([x, rwSampleH(x, z), z, n[0], n[1], n[2], 0.35, 0.50, 0.27, 0], (j*k + i)*10);
   }
-  for (let j = 0; j < k - 1; j++) for (let i = 0; i < k - 1; i++) {
-    const T = rwTileAt((pos[i] + pos[i + 1])/2, (posZ[j] + posZ[j + 1])/2);   // Loch für das Gebiet und jede geladene Kachel
-    if (T && pos[i] >= T.dx - half - 0.01 && pos[i + 1] <= T.dx + half + 0.01 && posZ[j] >= T.dz - half - 0.01 && posZ[j + 1] <= T.dz + half + 0.01) continue;
-    const a = j*k + i, b = a + 1, c = a + k, d = c + 1;
-    idx.push(a, c, b, b, c, d);
+  // In Blöcken von 40 Zellen (1 km bei 25 m) mit Bereich je Block (parts wie rwMesh): render.js lässt Blöcke außerhalb des Bildes
+  // weg (Prompt 282; die Umgebung war danach der größte Teil, 0,33 Mio. Dreiecke). Gleiche Stufe überall: keine Spalten.
+  const B = 40, parts = [];
+  for (let bj = 0; bj < k - 1; bj += B) for (let bi = 0; bi < k - 1; bi += B) {
+    const a0 = idx.length, i1 = Math.min(k - 1, bi + B), j1 = Math.min(k - 1, bj + B);
+    for (let j = bj; j < j1; j++) for (let i = bi; i < i1; i++) {
+      const T = rwTileAt((pos[i] + pos[i + 1])/2, (posZ[j] + posZ[j + 1])/2);   // Loch für das Gebiet und jede geladene Kachel
+      if (T && pos[i] >= T.dx - half - 0.01 && pos[i + 1] <= T.dx + half + 0.01 && posZ[j] >= T.dz - half - 0.01 && posZ[j + 1] <= T.dz + half + 0.01) continue;
+      const a = j*k + i, b = a + 1, c = a + k, d = c + 1;
+      idx.push(a, c, b, b, c, d);
+    }
+    if (idx.length > a0) parts.push({ x0: pos[bi], z0: posZ[bj], x1: pos[i1], z1: posZ[j1], a: a0, n: idx.length - a0 });
   }
-  return { v, idx: new Uint32Array(idx) };
+  return { v, idx: new Uint32Array(idx), parts };
 }
 // Kollision mit Gebäuden: Dreiecke in einem Raster von 8 m für die schnelle Suche
 export const RW_GRID = 8;
@@ -797,10 +846,13 @@ const BRIDGE_ROOF = [0.56, 0.56, 0.54];   // Brückendeck: grau, Asphalt/Beton (
 // Wand-Alpha: Klasse k (0 bis 8, 7 = Fachwerk, 8 = Brücke) und Sockelhöhe y (-190 bis 190 m). Der Shader rechnet zurück.
 export const rwWallNl = e => 2 + clamp(e, 0, 99)/100;
 export const rwWallAlpha = (y, k = 0) => 0.132 + k*0.04 + (clamp(y, -190, 190) + 190)/380*0.035;
-export function rwModelMesh(S = rw.main) {
-  const T = S.tris, nr = S.nr, nt = T ? T.length/9 : 0;
+// Detailstufen (LOD, Nutzer, Prompt 282: 10 Bilder/s mit 3 x 3 km Kacheln, auch schwache Rechner sollen laufen). lod 0: Gebäude
+// und Bäume voll (56 Dreiecke je Baum). lod 1: nur Bäume, je 8 Dreiecke (ferne Kacheln; die Gebäude zeichnet render.js dann aus
+// dem vorderen Teil von lod 0, info.nb = so viele Ecken gehören zu den Gebäuden).
+export function rwModelMesh(S = rw.main, lod = 0, info = null) {
+  const T = S.tris, nr = S.nr, nt = T && lod === 0 ? T.length/9 : 0;
   // vorab reserviert (je Dreieck 30 Werte; Baum: 8 Stamm- und 48 Kronendreiecke): ohne wachsende Liste, 2- bis 3-mal schneller
-  const out = new Float32Array((nt + S.trees.length*56)*30);
+  const out = new Float32Array((nt + S.trees.length*(lod === 1 ? 8 : 56))*30);
   let w = 0;
   const tri = (a, b, c, col, al, up, nl = 1) => {
     let n = [(b[1] - a[1])*(c[2] - a[2]) - (b[2] - a[2])*(c[1] - a[1]), (b[2] - a[2])*(c[0] - a[0]) - (b[0] - a[0])*(c[2] - a[2]), (b[0] - a[0])*(c[1] - a[1]) - (b[1] - a[1])*(c[0] - a[0])];
@@ -812,6 +864,30 @@ export function rwModelMesh(S = rw.main) {
     for (let k = 0; k < 3; k++) { const p = k === 0 ? a : k === 1 ? b : c, q = L[k]; out[w] = p[0]; out[w + 1] = p[1]; out[w + 2] = p[2]; out[w + 3] = n[0]*q; out[w + 4] = n[1]*q; out[w + 5] = n[2]*q; out[w + 6] = col[0]; out[w + 7] = col[1]; out[w + 8] = col[2]; out[w + 9] = al; w += 10; }
   };
   const hash = i => { const k = Math.sin(i*12.9898 + 4.1)*43758.5453; return k - Math.floor(k); };
+  // Bäume nach Stücken von RW_LOD.chunk Metern sortiert (Prompt 282): je Stück ein Bereich im Netz (info.chunks: Ecke x0, z0 und
+  // Ecken a bis b), damit render.js je Stück die Detailstufe wählt und Stücke außerhalb des Bildes weglässt.
+  const CH = RW_LOD.chunk, keyOf = t => Math.floor(t.z/CH)*1e5 + Math.floor(t.x/CH);
+  const trees = S.trees.map(t => [keyOf(t), t]).sort((a, b) => a[0] - b[0]), chunks = [];
+  const mark = k => { const c = chunks[chunks.length - 1]; if (c && c.k === k) return; if (c) c.b = w/10; chunks.push({ k, x0: (k - Math.floor(k/1e5 + 0.5)*1e5)*CH, z0: Math.floor(k/1e5 + 0.5)*CH, a: w/10, b: w/10 }); };
+  const done = () => { if (chunks.length) chunks[chunks.length - 1].b = w/10; if (info) info.chunks = chunks; };
+  if (lod === 1) {
+    // Ferner Baum: Laubbaum als Doppelpyramide (Unterseite, vier Ecken auf 45 % der Krone, Spitze), Nadelbaum als vierseitiger
+    // Kegel mit flacher Unterseite. Kein Stamm (aus über 300 m kleiner als ein Bildpunkt; Schätzung). Alpha und Länge der
+    // Normale wie beim vollen Baum: Farbe aus dem Luftbild, Wind.
+    for (const [k, tr] of trees) {
+      mark(k);
+      const cr = tr.boxes[1], y0c = cr.c[1] - cr.h[1], hc = 2*cr.h[1], con = tr.k === 1, r = tr.r, rot = tr.x*0.7 + tr.z*1.3;
+      const f = con ? 0.05 : 0.45, R4 = [0, 1, 2, 3].map(i => { const a = rot + i*Math.PI/2; return [tr.x + Math.cos(a)*r*(con ? 0.9 : 1), y0c + f*hc, tr.z + Math.sin(a)*r*(con ? 0.9 : 1)]; });
+      const top = [tr.x, y0c + hc, tr.z], bot = [tr.x, y0c + (con ? 0.12 : 0.05)*hc, tr.z], col = con ? [0.14, 0.26, 0.17] : [0.3, 0.4, 0.25], al = con ? 0.09 : 0.08;
+      for (let i = 0; i < 4; i++) {
+        const j = (i + 1) % 4;
+        tri(R4[j], R4[i], top, col, al, true, [1 + f, 1 + f, 2]);
+        tri(R4[i], R4[j], bot, col, al, false, [1 + f, 1 + f, 1.05]);
+      }
+    }
+    done();
+    return out.slice(0, w);
+  }
   const base = new Map();   // tiefster Punkt je Gebäude (Sockel)
   for (let t = nr; t < nt; t++) { const id = S.bldId ? S.bldId[t] : 0, y = Math.min(T[t*9 + 1], T[t*9 + 4], T[t*9 + 7]); base.set(id, Math.min(base.get(id) ?? 1e9, y)); }
   // Traufhöhe je Wandfläche: Dreiecke eines Gebäudes in derselben Ebene bilden eine Wand. Traufe = höchster der Punkte an
@@ -851,8 +927,10 @@ export function rwModelMesh(S = rw.main) {
       tri(a, b, c, pal[Math.floor(hash(id + 77)*pal.length)], rwWallAlpha(b0, k), false, rwWallNl(eave[t] - b0));
     }
   }
+  if (info) info.nb = w/10;
   const bark = [0.32, 0.24, 0.17];
-  for (const tr of S.trees) {
+  for (const [k, tr] of trees) {
+    mark(k);
     // Stamm bis in die Krone hinein (Laubbaum 40 %, Nadelbaum 85 % ihrer Höhe), oben schmaler. Vorher endete er an der
     // Unterkante der Krone, ihr unterster Punkt lag 5 % höher: Stamm und Krone hingen nicht zusammen (Nutzer, Prompt 280).
     const [st, cr] = tr.boxes, w = st.h[0], y0 = tr.y0 - 0.3, y0c = cr.c[1] - cr.h[1], hc = 2*cr.h[1], con = tr.k === 1;
@@ -890,6 +968,7 @@ export function rwModelMesh(S = rw.main) {
       tri(R[2][i], R[2][j], top, col, 0.08, true, [F[2], F[2], 2]);
     }
   }
+  done();
   return out.slice(0, w);
 }
 

@@ -58,6 +58,8 @@ Je Ort: laden, 2 Minuten fliegen, mindestens 2 km vom Start weg.
 - [ ] Lädt sofort. Gebäude, Bäume und Straßen sind da.
 - [ ] Grafik „Foto 3D“ lässt sich wählen und lädt das 3D-Mesh nach.
 - [ ] Mit Netz kommen gleich nach dem Start die 8 Nachbarkacheln (Meldung „Umgebung nachgeladen“), fein sind dann 3 x 3 km.
+- [ ] Bildrate (Einstellungen, OSD, „Bildrate“): Wert gleich nach dem Start ____ FPS und nach 2 Minuten mit allen Nachbarkacheln ____ FPS. Vorher lag er bei etwa 10 FPS.
+- [ ] Beim Fliegen über die Kachelgrenzen: keine Löcher im Boden, keine springenden Häuser. Ferne Bäume sind einfacher, nahe Bäume voll.
 - [ ] Bäume: Der Stamm reicht in die Krone. Im Wald gibt es Nadelbäume (dunkle, gestufte Kegel) und Laubbäume, mal rein, mal gemischt. Zwischen den Häusern stehen fast nur Laubbäume.
 
 **D2 Ein Ort in einem Land ohne eigene Höhen, zum Beispiel München („48.1374, 11.5755“)**
