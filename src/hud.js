@@ -215,8 +215,9 @@ export function drawHud() {
   if (rw.on) loadBar(c, W, fs, txt);
   // Demo-Flug (Prompt 285): kein OSD, nur ein kleiner Hinweis unten; greift jemand ein, das normale OSD und die Rückgabe-Uhr
   if (demo.on && !demo.user && game.state === 'fly') {
-    c.font = `800 ${fs*1.3}px ${FONT}`; txt('DEMO', W/2, H - inset.b - fs*2.6, 'center', '#ffd27a');
-    c.font = `${weight} ${fs*0.85}px ${FONT}`; txt(touchUI ? 'Berühren: selbst fliegen' : 'Taste oder Knüppel: selbst fliegen', W/2, H - inset.b - fs*1.2, 'center', '#dfe6ea');
+    const xl = inset.l + 16;   // unten links: In der Mitte verdeckte der Hinweis die Drohne (Kameraregie, Prompt 288)
+    c.font = `800 ${fs*1.3}px ${FONT}`; txt('DEMO', xl, H - inset.b - fs*2.6, 'left', '#ffd27a');
+    c.font = `${weight} ${fs*0.85}px ${FONT}`; txt(touchUI ? 'Berühren: selbst fliegen' : 'Taste oder Knüppel: selbst fliegen', xl, H - inset.b - fs*1.2, 'left', '#dfe6ea');
     return;
   }
 

@@ -28,6 +28,7 @@ import { osdOn } from './osd.js';
 import { targets } from './targets.js';
 import { vehicles, buildVehicle, VEH_COLORS } from './vehicles.js';
 import { MOTORS, PHYS, history } from './physics.js';
+import { demoView } from './demo.js';
 import { disBaseMesh, disBaseParts, disPreviewLayout, DIS_SIDE } from './distypes.js';
 import { vb, vbGun, VB_FX } from './verbund.js';
 const baseGl = new Map();   // VBS-Grundtypen: Netz je Typ, beim ersten Zeichnen hochgeladen
@@ -866,9 +867,10 @@ export function render(dt) {
   const sim = game.sim;
   adaptRes();
   const W = glc.width, H = glc.height, asp = W/H;
-  const hf = (cfg.fov || 110)*DEG;   // horizontales Blickfeld
-  const vf = clamp(2*Math.atan(Math.tan(hf/2)/asp), 55*DEG, 120*DEG);
   const bv = game.started && game.state !== 'fly' ? boomView(performance.now()) : null;   // Explosion von außen zeigen (Prompt 280), auch in der Drohnenkamera
+  const dv = bv ? null : demoView();   // Demo-Flug, Kameraregie (Prompt 288): Überblick, Seitenfahrt, Kreisflug, Vorbeiflug
+  const hf = (dv ? dv.fov : cfg.fov || 110)*DEG;   // horizontales Blickfeld
+  const vf = clamp(2*Math.atan(Math.tan(hf/2)/asp), dv ? 35*DEG : 55*DEG, 120*DEG);
   game.boomCam = !!bv;
   const near = rw.on ? (rw.far ? 0.1 : 0.06) : cfg.cam === 'fpv' && !bv ? 0.02 : 0.05;
   const proj = mPersp(vf, asp, near, rw.on && rw.far ? 9000 : 1500);   // echte Welt mit Umgebung (L5a): Sicht bis 9 km, nahe Ebene 0,1 m (Tiefe bleibt fein)   // FPV: nahe Bildebene, sonst schneidet sie am Boden den Boden an. Echte Welt: 0,06 m, dreifach feinere Tiefe in der Ferne (Dächer, Wasser)
@@ -889,6 +891,10 @@ export function render(dt) {
     const aim = [bv.p[0], bv.p[1] + 1 + 3*Math.min(1, Math.max(0, ta)/CHARGE.fx), bv.p[2]];   // Blick folgt der aufsteigenden Wolke
     view = mLookAt(eye, vAdd(boomLook, vScale(vSub(aim, boomLook), e)));
     lastCamQ = null;
+  } else if (dv) {
+    eye = dv.eye.slice(); eye[1] = Math.max(eye[1], solidH(eye[0], eye[2]) + 0.5);
+    view = mLookAt(eye, dv.look);
+    lastCamQ = null; lastLook = dv.look.slice();
   } else if (cfg.cam === 'fpv') {
     let qc = qMul(sim.q, qAxis([1,0,0], cfg.tilt*DEG));
     if (sim.vib > 0.01 && game.state === 'fly') {   // Zittern durch Unwucht

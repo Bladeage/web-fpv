@@ -6,7 +6,7 @@ import { buildWorld } from '../src/world.js';
 import { STEP, step, respawn } from '../src/physics.js';
 import { setScenario } from '../src/scenario.js';
 import { solidH } from '../src/realworld.js';
-import { demo, DEMO, demoStart, demoStop, demoTick, demoPoke, demoWord, demoPadMoved, demoBase, demoSee, demoWp, demoGoal } from '../src/demo.js';
+import { demo, DEMO, demoStart, demoStop, demoTick, demoPoke, demoWord, demoPadMoved, demoBase, demoSee, demoWp, demoGoal, DEMO_CAM, demoView, demoCamTick, demoCamSees, demoRouteAt } from '../src/demo.js';
 
 buildWorld();
 const keep = { mode: cfg.mode, infBat: cfg.infBat, fc: cfg.fc, cam: cfg.cam, trail: cfg.trail, needArm: cfg.needArm, dmg: cfg.dmg };
@@ -183,4 +183,58 @@ test('Fernes Ziel: die lohnendste, noch nicht besuchte Gegend in Reichweite; loh
   const g2 = demoGoal(flatW((x, z) => townSee(x, z) + (x > 600 ? 0.8 : 0)), [-300, 60, 300]);
   assert.ok(g2 && g2[0] > 600, 'mit See: dorthin ' + g2);
   demo.seen.clear();
+});
+
+test('Kameraregie: wechselt alle 8 bis 14 s, nie zweimal dieselbe, Kamera über dem Boden und mit Blick auf die Drohne', () => {
+  cfg.cam = 'fpv'; start(8);
+  const shots = []; let last = null, low = 0, hidden = 0, n = 0;
+  for (let f = 0; f < 180*60; f++) {
+    frame();
+    const C = demo.cam;
+    if (C && C !== last) { if (last) shots.push([last.kind, last.t]); last = C; }
+    const v = demoView();
+    if (v && f % 30 === 0) {
+      n++;
+      if (v.eye[1] < solidH(v.eye[0], v.eye[2]) + DEMO_CAM.ground - 0.1) low++;
+      if (!demoCamSees(demo.W, v.eye, game.sim.p)) hidden++;
+    }
+    if (C && f % 60 === 0) assert.equal(cfg.cam, C.kind === 'fpv' ? 'fpv' : 'chase', 'Drohnenkamera und Verfolger über cfg.cam');
+  }
+  const kinds = new Set(shots.map(s => s[0]));
+  assert.ok(shots.length >= 11, shots.length + ' Schnitte');
+  assert.ok(kinds.size >= 5, 'Einstellungen: ' + [...kinds]);
+  for (let i = 1; i < shots.length; i++) assert.notEqual(shots[i][0], shots[i - 1][0], 'nie zweimal dieselbe');
+  assert.ok(shots.every(s => s[1] <= DEMO_CAM.shot[1] + 0.05), 'höchstens ' + DEMO_CAM.shot[1] + ' s');
+  assert.equal(low, 0, 'Kamera nie unter dem Boden');
+  assert.ok(hidden <= n*0.05, 'Drohne verdeckt in ' + hidden + ' von ' + n + ' Proben');
+  demoPoke(now);
+  assert.equal(cfg.cam, 'fpv', 'Eingreifen: eigene Kamera');
+  assert.equal(demoView(), null, 'keine Regie, solange der Mensch steuert');
+  demoStop();
+});
+
+test('Kameraregie: verdeckt eine Wand die Drohne, wird nach etwa 1 s geschnitten', () => {
+  const W = flatW(() => 0);
+  demo.wps = [[0, 60, -1000]]; demo.i = 0;
+  const s = { p: [0, 60, 0], v: [0, 0, -8], q: [0, 0, 0, 1] };
+  demo.cam = { kind: 'side', t: 0, dur: 14, side: 1, a: 0, hd: [0, 0, -1], fix: null, eye: null, look: null, fov: 60, hid: 0, chk: 0 };
+  demoCamTick(1/60, s, W);
+  const C = demo.cam;
+  assert.ok(demoCamSees(W, C.eye, s.p));
+  const wall = { ...W, free: (p, r) => p[1] > r && !(p[0] > 2 && p[0] < 4) };   // Wand zwischen Seitenkamera (x = 7) und Drohne
+  let t = 0;
+  while (demo.cam === C && t < 3) { demoCamTick(1/60, s, wall); t += 1/60; }
+  assert.ok(demo.cam !== C && t > 0.9 && t < 1.7, 'geschnitten nach ' + t.toFixed(2) + ' s');
+  assert.notEqual(demo.cam.kind, 'side');
+  demo.cam = null;
+});
+
+test('Vorbeiflug: Punkt auf der geplanten Route, auch hinter einer Kurve', () => {
+  demo.wps = [[0, 50, -40], [40, 50, -40]]; demo.i = 0;
+  const a = demoRouteAt([0, 50, 0], 20);
+  assert.deepEqual(a.q.map(Math.round), [0, 50, -20]);
+  const b = demoRouteAt([0, 50, 0], 60);
+  assert.deepEqual(b.q.map(Math.round), [20, 50, -40]);
+  assert.deepEqual(b.h.map(Math.round), [1, 0, 0]);
+  demo.wps = []; demo.i = 0;
 });
