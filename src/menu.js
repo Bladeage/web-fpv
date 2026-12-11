@@ -14,6 +14,7 @@ import { rw, rwLoadEmbedded, rwLoadLive, rwFlat, rwPlan, rwNet, rwSources, RW_SH
 import { rwRoads, roadLenNear } from './roads.js';
 import { wmsProbe } from './rwwms.js';
 import { SCENARIOS, DIFF, setScenario, scenBrief } from './scenario.js';
+import { demoStart, demoStop, demoWord, demoDir } from './demo.js';
 import { DRONES, applyDrone, droneSpec, DRONE_LIMITS } from './drone.js';
 import { PHYS, DMG, hoverThrottle } from './physics.js';
 import { OSD_ITEMS, OSD_STYLES, osdOn } from './osd.js';
@@ -58,6 +59,7 @@ const REAL_INFO = {
   follow: 'Dem orangen Auto auf echten Straßen folgen: 4 bis 12 m Abstand, 1,5 bis 10 m über der Straße. 30 s im Band.' };
 // DIS-Übung (Flugart im Hauptmenü, docs/plan-menue.md) ist immer echte Welt; cfg.world bleibt die Wahl für Parcours und Taktisch
 const isDis = () => cfg.flight === 'dis';
+let demoNext = false;   // Demo-Flug gewählt (verstecktes Menü, Prompt 285): Freiflug, beim Start fliegt die Demo
 const isReal = () => cfg.world === 'real' || isDis();
 // Szenario, das beim Start läuft
 export function flightScen() {
@@ -65,6 +67,7 @@ export function flightScen() {
   return isReal() && ROAD_MODES.includes(s) && !roadsOk() ? 'real' : s;   // ohne Straßen: Freiflug statt Ziele auf der Spielkarte
 }
 function flightScen0() {
+  if (demoNext) return isReal() ? 'real' : 'free';   // Demo-Flug (Prompt 285): Freiflug in der gewählten Welt
   if (isDis()) return 'real';   // DIS-Übung: nur der Inhalt des Partners, keine Parcours- oder Jagdziele (Nutzer, Prompt 173)
   if (cfg.flight === 'tactical') {   // echte Welt: Freiflug heißt dort 'real'; Modi ohne echte Welt fliegen frei
     const t = TAC.find(x => x.id === cfg.tac) || TAC[0], s = t.scen || 'free';
@@ -137,6 +140,11 @@ export function syncMenu() {
   buildModeList();
   const t = TAC.find(x => x.id === cfg.tac) || TAC[0];
   $('courseInfo').textContent = tac ? (real && t.infoReal || t.info) + (/^hunt/.test(t.scen) ? ' Immer mit Sprengladung: scharf ab 10 m über Grund, zündet bei Aufprall, danach neue Drohne (Lernen: Ballons ohne Ladung).' : '') : real && REAL_INFO[run] ? REAL_INFO[run] : sc.info;
+  if (demoNext) {   // Demo-Flug (Prompt 285): nur die Welt wählen
+    $('modeTitle').textContent = 'Demo-Flug';
+    $('courseInfo').textContent = 'Die Drohne fliegt von selbst eine zufällige Route und zeigt die Landschaft. Welt wählen, dann starten. Eingreifen mit Taste, Berührung oder Knüppel; nach 30 s ohne Eingabe fliegt die Demo weiter.';
+  }
+  $('scenList').hidden = demoNext;
   $('modeSpec').hidden = !real;
   if (dis) syncDis();
   $('droneBack').dataset.go = dis ? 'dis' : 'mode';   // Schritt 2 zurück zu Schritt 1 der Flugart
@@ -377,9 +385,12 @@ async function start() {
 }
 // Flug mit Szenario id beginnen, real: in der echten Welt (auch die Vorschau der Grundtypen, ohne die Wahl im Menü zu ändern)
 function run(id, real = false) {
+  demoStop();   // alte Demo aus, Einstellungen zurück (Prompt 285)
   setScenario(id, real); applyDrone(cfg.drone); saveCfg();
   game.scenRun = id; game.droneKey = droneKey();
-  respawn(); resume();
+  respawn();
+  if (demoNext && (id === 'free' || id === 'real')) demoStart(game.sim.p, demoDir(game.sim));
+  resume();
 }
 // Modus-Liste nach Flugart und Welt: Parcours auf der Spielkarte alle Modi außer echte Welt und Vorschau; Parcours in der
 // echten Welt die platzierbaren (heute Freiflug); Taktisch die vier Aufgaben, nicht verfügbare gesperrt mit Grund im Titel
@@ -561,7 +572,13 @@ document.querySelectorAll('#modeTabs button').forEach(b => b.addEventListener('c
 let disTaps = 0;
 if (cfg.flight === 'dis') $('goDis').hidden = false;
 menu.addEventListener('click', e => { if (e.target === menu && !document.querySelector('[data-screen=main]').hidden && ++disTaps >= 10) $('goDis').hidden = false; });
-for (const id of ['go', 'goTac', 'goDis']) $(id).addEventListener('click', () => {
+// Demo-Flug versteckt (Prompt 285): im Hauptmenü das Wort „demo“ tippen oder den Titel 2 s gedrückt halten, bis zum Neuladen
+const demoShow = () => { if ($('goDemo').hidden) { $('goDemo').hidden = false; fitPanel(); } };
+addEventListener('keydown', e => { if (!menu.hidden && !document.querySelector('[data-screen=main]').hidden && demoWord(e.key)) demoShow(); });
+{ let tm = 0; $('mt').addEventListener('pointerdown', () => { clearTimeout(tm); tm = setTimeout(demoShow, 2000); });
+  for (const ev of ['pointerup', 'pointerleave', 'pointercancel']) $('mt').addEventListener(ev, () => clearTimeout(tm)); }
+for (const id of ['go', 'goTac', 'goDis', 'goDemo']) $(id).addEventListener('click', () => {
+  demoNext = id === 'goDemo'; listKey = '';
   cfg.flight = $(id).dataset.flight; cfg.verbund = isDis();
   if (!isDis() && cfg.rwSrc === 'dis') { rwAbort(); cfg.rwSrc = 'emb'; }
   saveCfg(); syncMenu(); show(isDis() ? 'dis' : 'mode');

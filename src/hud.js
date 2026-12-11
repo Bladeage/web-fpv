@@ -8,6 +8,7 @@ import { PHYS, BAT, task } from './physics.js';
 import { gp } from './gamepad.js';
 import { glc, glLost, hctx, vw, vh, inset, lastVP, lastCamQ, lastVf, frameStat } from './render.js';
 import { touchUI, stickR } from './input.js';
+import { demo, DEMO } from './demo.js';
 import { osdOn, osdLines, osdWarning, RED } from './osd.js';
 import { scenLabel, scenTarget, scen, diff, chargeOn, scenHasGoal, chargeLeft, scenHint, scenResultLines } from './scenario.js';
 import { disPreviewLayout, disBaseInfo } from './distypes.js';
@@ -212,6 +213,12 @@ export function drawHud() {
     c.textAlign = al; c.lineWidth = edge; c.strokeStyle = analog ? 'rgba(0,0,0,.75)' : 'rgba(0,0,0,.6)'; c.strokeText(t, x, y); c.fillStyle = col; c.fillText(t, x, y);
   };
   if (rw.on) loadBar(c, W, fs, txt);
+  // Demo-Flug (Prompt 285): kein OSD, nur ein kleiner Hinweis unten; greift jemand ein, das normale OSD und die Rückgabe-Uhr
+  if (demo.on && !demo.user && game.state === 'fly') {
+    c.font = `800 ${fs*1.3}px ${FONT}`; txt('DEMO', W/2, H - inset.b - fs*2.6, 'center', '#ffd27a');
+    c.font = `${weight} ${fs*0.85}px ${FONT}`; txt(touchUI ? 'Berühren: selbst fliegen' : 'Taste oder Knüppel: selbst fliegen', W/2, H - inset.b - fs*1.2, 'center', '#dfe6ea');
+    return;
+  }
 
   const narrow = W < 600;
   const L = inset.l + 14, Rx = W - inset.r - 14, B = H - inset.b - 16;
@@ -220,6 +227,7 @@ export function drawHud() {
   const lh = fs*1.35;
   const bot = touchUI ? B - stickR()*2 - 30 : B;
   const blink = (performance.now() % 800) < 500;
+  if (demo.on && demo.user && DEMO.idle - demo.idleT < 10) txt('Demo fliegt weiter in ' + Math.ceil(DEMO.idle - demo.idleT) + ' s', W/2, inset.t + fs*5, 'center', '#ffd27a');
 
   // Messwerte für das OSD
   const f = qRot(s.q, [0,0,-1]), r = qRot(s.q, [1,0,0]), u = qRot(s.q, [0,1,0]);

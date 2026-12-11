@@ -7,7 +7,7 @@
 import { cfg, game, inp, say } from './state.js';
 import { gates } from './world.js';
 import { STEP, fx, respawn, step, rewind, freezeOk, crash, shotHit, respawnDrone } from './physics.js';
-import { updGamepad, gpAct } from './gamepad.js';
+import { updGamepad, gpAct, gp } from './gamepad.js';
 import { audioUpd, beep, hit, crashSound, popSound, boomSound } from './audio.js';
 import { gl, glLost, initGL, render, resize, toggleCam, cycleVision, glName, frameStat } from './render.js';
 import { $, menu, resume, show, updGpUI, setMode, syncFlyBtns } from './menu.js';
@@ -22,6 +22,7 @@ import { trafficStep, traffic } from './traffic.js';
 import { boatsStep, boats } from './boats.js';
 import { vehicles } from './vehicles.js';
 import { stepPilot } from './pilot.js';
+import { demoTick } from './demo.js';
 import { mapPagePos } from './mapui.js';
 import { rw, rwLoadEmbedded, rwStreamStep } from './realworld.js';
 import { RW_STORE } from './rwstore.js';
@@ -87,6 +88,7 @@ function frame(now) {
   if (!game.paused) {
     updKeyboard(dt);
     updTouch();
+    demoTick(dt, gp);   // Demo-Flug (Prompt 285): stellt die Knüppel, solange niemand eingreift
     updSignal(dt);
     stepBirds(dt, game.sim.p);
     ambStep(dt, game.sim.p);

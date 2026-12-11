@@ -32,6 +32,9 @@ Seite: https://bladeage.github.io/web-fpv/ (vor dem Test neu laden, damit der ne
 - [ ] A13 Einstellungen: Reiter Bild, Spiel, Steuerung, OSD, Hilfe. Jede Einstellung steht dort, wo du sie erwartest.
 - [ ] A14 Hauptmenü unten: „Neuerungen, Quellen und Lizenzen“ öffnet die Seite mit allen Quellen.
 - [ ] A15 Zehnmal auf den Hintergrund des Hauptmenüs klicken: Der Knopf „DIS-Übung“ erscheint.
+- [ ] A16 Im Hauptmenü „demo“ tippen: Der Knopf „Demo-Flug“ erscheint. Spielkarte oder echte Welt wählen, starten: Die Drohne fliegt von selbst, unten steht „DEMO“, Kamera von außen.
+- [ ] A17 Im Demo-Flug eine Pfeiltaste drücken: „Du steuerst“, deine Kamera kommt zurück, die Drohne steigt nicht von selbst. 30 s nichts drücken: Ab 10 s vorher zählt „Demo fliegt weiter in N s“, danach fliegt die Demo weiter.
+- [ ] A18 Im Freiflug „demo“ tippen: Demo-Flug an, nochmal „demo“: aus. Deine Einstellungen (Kamera, Flugmodus, Akku, Spur) sind danach wie vorher.
 
 ## B. Handy (Chrome auf Android oder Safari auf iPhone)
 
@@ -53,6 +56,7 @@ Seite: https://bladeage.github.io/web-fpv/ (vor dem Test neu laden, damit der ne
 - [ ] C4 Ein Schalter für „Scharf“ und einer für Angle/Acro lassen sich unter „Funktionen“ lernen.
 - [ ] C5 Funke im Flug abziehen: „Funke getrennt: Gas aus (Failsafe)“, die Drohne fällt.
 - [ ] C6 Regler Betaflight: Die Drohne lässt sich nur mit Gas unten scharf schalten und fliegt ruhig.
+- [ ] C6a Demo-Flug mit Funke: Knüppel in Ruhe übernehmen nicht. Ein deutlicher Ausschlag übernimmt sofort.
 - [ ] C7 Drohne auf dem Kopf (auch auf einem Dach): Der Turtle-Modus dreht sie um. Der Start danach ist gerade.
 
 ## D. Echte Welt, drei Orte

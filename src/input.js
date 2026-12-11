@@ -3,6 +3,7 @@
 import { clamp } from './math.js';
 import { cfg, game, kb, tch, inp, keys, ptr, say, saveCfg, keyOf, keyFns, keyLearn } from './state.js';
 import { respawn, toggleArm, rewind, toggleFreeze, touchKind, task } from './physics.js';
+import { demoPoke, demoWord, demoToggle } from './demo.js';
 import { gp } from './gamepad.js';
 import { hud, vw, vh, toggleCam, cycleVision } from './render.js';
 import { toggleMenu, setMode } from './menu.js';
@@ -12,6 +13,8 @@ addEventListener('keydown', e => {
   if (keyLearn.fn) return;   // Menü lernt gerade eine Taste (menu.js)
   if (e.code === 'Escape' || e.code === 'KeyP') { toggleMenu(); e.preventDefault(); return; }
   if (game.paused) return;
+  demoPoke();   // Demo-Flug: jede Taste übernimmt (Prompt 285)
+  if (!e.repeat && game.started && demoWord(e.key)) { demoToggle(); return; }   // Geheimwort im Flug: Demo ein oder aus
   const fns = keyFns(e.code);
   if (fns.length || e.code === 'Space' || e.code.startsWith('Arrow') || e.code.startsWith('Page')) e.preventDefault();   // Seite nicht scrollen
   if (e.repeat) return;
@@ -54,6 +57,7 @@ export const stickR = () => clamp(Math.min(vw, vh)*0.16, 55, 95);
 hud.addEventListener('pointerdown', e => {
   if (e.pointerType === 'mouse' || game.paused) return;
   touchUI = true;
+  demoPoke();
   const kind = touchKind();   // neuer Auftrag, Neustart, warten oder Knüppel (physics.js, getestet)
   if (kind === 'new' || kind === 'restart') { respawn(); return; }
   if (kind === 'skip') { task.skip(); return; }
