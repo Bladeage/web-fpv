@@ -137,9 +137,10 @@ function sweep(f0, f1, gain, dur, t, att = 0.004) {
 // Explosion (Prompt 249, neu Prompt 280: allgemeiner Explosionsknall). Schichten: scharfer Knall (hohes Rauschen, 60 ms),
 // Druckstoß (Sinus 95 Hz, der auf 40 Hz fällt), Hauptknall (Rauschen von hell nach dumpf, 1,2 s), langes Grollen (2,4 s), zwei
 // leisere Echos (0,35 und 0,8 s später, dumpfer) und ein paar Splitter, die danach fallen. Längen und Pegel: Schätzung nach Gehör.
-export function boomSound() {
+// delay: Sekunden bis zur Zündung (Prompt 283: die Drohne fliegt erst ins Ziel, dann knallt es)
+export function boomSound(delay = 0) {
   if (!ac || !vol()) return;
-  const t = ac.currentTime;
+  const t = ac.currentTime + Math.max(0, delay || 0);
   burst('highpass', 1500, 0.55, 0.06, t);
   thump(95, 1, 0.9, t);
   sweep(2400, 160, 0.85, 1.2, t + 0.005);

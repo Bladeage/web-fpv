@@ -17,8 +17,12 @@ Seite: https://bladeage.github.io/web-fpv/ (vor dem Test neu laden, damit der ne
 - [ ] A6a Taktisch, Drohnen, Stufe „Lernen“: Jede Ziel-Drohne zieht einen Ballon an einer Leine hinter sich her. Zähler „BALLONS 0/5“, keine Sprengladung.
 - [ ] A7 Ein Fahrzeug treffen (Stufe „Mittel“): Explosion mit Knall, „Neue Drohne kommt gleich“, neue Drohne am Start, Zähler „TREFFER 1/5“.
 - [ ] A7a Mit scharfer Ladung auf den Boden oder gegen ein Gebäude fliegen: Explosion mit Knall, danach kommt die nächste Drohne. Das gilt auch in der Stufe „Mittel“ (ohne Schaden).
-- [ ] A7b Wie A7a in der Drohnenkamera: Beim Aufprall wechselt das Bild nach außen und zeigt die Explosion (Blitz, Feuerball, Rauch, Splitter). Die Kamera fährt zurück und hoch. Mit der neuen Drohne ist wieder die Drohnenkamera da. Der Knall hat ein Grollen und ein Echo.
+- [ ] A7b Wie A7a in der Drohnenkamera: Beim Aufprall gleitet das Bild nach außen und zeigt die Explosion (Feuerball, Rauch, Trümmer). Die Kamera fährt zurück und hoch. Mit der neuen Drohne ist wieder die Drohnenkamera da. Der Knall hat ein Grollen und ein Echo.
 - [ ] A7c Explosion neben einem Gebäude (echte Welt): Das Haus steht nicht zwischen Kamera und Explosion.
+- [ ] A7d Einschlag ins Fahrzeug (Drohnenkamera und Verfolgerkamera): Die Drohne fliegt sichtbar ins Fahrzeug und zerfällt in Teile. Ein kleiner Feuerball wächst, Rauch steigt. Das Bild gleitet von der eigenen Kamera zurück und hoch (kein Sprung) und zeigt das Geschehen etwa 5 s lang. Text oben („ZIEL ZERSTÖRT“, Treffer), die Bildmitte bleibt frei.
+- [ ] A7e Das Fahrzeug springt kurz hoch, kippt, ist danach schwarz und brennt mit Rauchsäule. Nach dem Neustart am Start ist die Rauchsäule in der Ferne noch zu sehen.
+- [ ] A7f Echte Welt mit Bäumen: Die Kamera fährt beim Zurückweichen nicht in eine Baumkrone.
+- [ ] A7g DIS-Übung mit scharfer Ladung: Nach der Explosion startet nach etwa 5 s von selbst eine neue Drohne am Start.
 - [ ] A8 Auftrag erfüllen: „AUFTRAG ERFÜLLT“ mit Zeit, Bestzeit-Vergleich, Versuchen, Treffern und Drohnen.
 - [ ] A9 Taktisch, Aufklärung: Ein Fahrzeug 4 s im Fadenkreuz halten zählt. Hinter einem Gebäude zählt es nicht.
 - [ ] A10 Taktisch, Gemischt: Fahrzeuge und Ziel-Drohnen sind beide da und zählen beide.

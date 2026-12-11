@@ -13,7 +13,7 @@ import { gl, glLost, initGL, render, resize, toggleCam, cycleVision, glName, fra
 import { $, menu, resume, show, updGpUI, setMode, syncFlyBtns } from './menu.js';
 import { updKeyboard, updTouch } from './input.js';
 import { drawHud } from './hud.js';
-import { missionEnd, setScenario, scen, followLead, chargeOn, chargeDue, chargeNext, chargeBoom, chargeDrones, huntCars } from './scenario.js';
+import { missionEnd, setScenario, scen, followLead, chargeOn, chargeDue, chargeNext, chargeBoom, chargeDrones, huntCars, CHARGE } from './scenario.js';
 import { applyDrone } from './drone.js';
 import { updSignal } from './signal.js';
 import { stepBirds } from './birds.js';
@@ -56,10 +56,14 @@ function combat() {
   const s = game.sim, armed = !!s.armed, u = vb.contact;   // erst ab 10 m scharf (Prompt 226)
   if (game.state === 'fly' && u) {
     const name = disBaseInfo(u.base).name;
-    if (armed) { vbDetonate(s.p, u, s.v); boomed = true; if (!chargeOn()) chargeBoom(s.p); crash('Sprengladung gezündet: ' + name + ' getroffen'); }
+    if (armed) { vbDetonate(s.p, u, s.v); boomed = true; if (!chargeOn()) chargeBoom(s.p, { from: s.p, v: s.v, q: s.q, obj: { kind: 'dis', ref: u }, aim: [u.x, u.y + 1, u.z] }); crash('Sprengladung gezündet: ' + name + ' getroffen'); }
     else if (cfg.dmg !== 'off' && Math.hypot(...s.v) > 2) crash('An ' + name + ' geprallt');
   }
   if (armed && !boomed && game.state === 'crashed') { vbDetonate(s.p, null, s.v); boomed = true; if (!chargeOn()) chargeBoom(s.p); }   // Bild und Ton (Prompt 280); im Taktischen Flug macht das chargeStep
+  // DIS-Übung (Prompt 283): nach der Explosion wie im Taktischen Flug eine neue Drohne am Start, nach CHARGE.delay Sekunden
+  if (boomed && armed && !chargeOn() && game.state === 'crashed' && performance.now() - (s.crashT || 0) > CHARGE.delay*1000) {
+    game.state = 'fly'; respawnDrone(true); say('Neue Drohne am Start', 2);
+  }
 }
 // Wirkmittel im Taktischen Flug (Prompt 196): Absturz zündet die Ladung (Explosion), nach kurzer Zeit kommt eine neue Drohne
 let chargeSeen = 0;

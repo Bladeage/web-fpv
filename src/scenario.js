@@ -175,17 +175,25 @@ export const FOLLOW = { dMin: 4, dMax: 12, hMin: 1.5, hMax: 10, need: 30 };
 // Sekunden startet eine neue Drohne mit vollem Akku und neuer Ladung; Zeit und Treffer laufen weiter. mass: Anteil der Drohnenmasse
 // (Schätzung: Last etwa ein Drittel der Startmasse); fx: Dauer der Explosion im Bild (s). Nur Darstellung und Spiel, keine Wirkung.
 // Prompt 280: delay 1,5 -> 2,5 s und fx 1,4 -> 2,4 s, damit die Explosion in der Außenansicht (BOOM_CAM) zu sehen ist.
-export const CHARGE = { mass: 0.3, delay: 2.5, fx: 2.4, arm: 10 };   // arm: scharf ab so viel m über Grund, einmal je Drohne (Nutzer, Prompt 226)
-export const booms = [];   // Explosionen für die Darstellung: { p, t (performance.now) }
-// Explosionskamera (Nutzer, Prompt 280): Nach dem Zünden zeigt das Bild die Explosion von außen, bis die nächste Drohne startet
-// (CHARGE.delay), auch in der Drohnenkamera. Die Kamera steht auf der Seite, von der die Drohne kam, und fährt in ease Sekunden
-// von d0 auf d1 Meter zurück und von h0 auf h1 Meter hoch. Steht ein Gebäude oder Hindernis im Weg, dreht sie um den Punkt
-// (bis 180°). clear: Mindestabstand zum Boden. Zahlen: Schätzung, so dass der Feuerball (bis etwa 5 m) ganz ins Bild passt.
-export const BOOM_CAM = { d0: 4, d1: 12, h0: 1.5, h1: 5, ease: 0.8, clear: 1.5, shake: 0.35 };
+// Prompt 283: delay und fx 5 s, damit man Feuerball, Rauch und Wrack in Ruhe ansehen kann (Schätzung).
+export const CHARGE = { mass: 0.3, delay: 5, fx: 5, arm: 10 };   // arm: scharf ab so viel m über Grund, einmal je Drohne (Nutzer, Prompt 226)
+export const booms = [];   // Explosionen für die Darstellung: { p, t, h, from, q, seed, obj } (Zeiten: performance.now)
+// Explosionskamera (Nutzer, Prompt 280, neu Prompt 283): Nach dem Treffer gleitet das Bild von dort, wo es war (Drohnenkamera
+// oder Verfolgerkamera), in ease Sekunden zurück auf d1 Meter Abstand und h1 Meter Höhe über dem Einschlag und blickt darauf.
+// Danach fährt es langsam weiter zurück (drift m/s). Sie steht auf der Seite, von der die Drohne kam; steht ein Gebäude oder
+// Hindernis im Weg, dreht sie um den Punkt (bis 180°). clear: Mindestabstand zum Boden. Zahlen: Schätzung, so dass der Feuerball
+// (bis etwa 3 m) und die Rauchwolke (bis etwa 15 m hoch) ins Bild passen.
+export const BOOM_CAM = { d1: 16, h1: 6, ease: 1.0, drift: 0.5, clear: 1.5, shake: 0.35 };
+// Ziel der Kamerafahrt: age s nach dem Treffer, dir waagrecht (Länge 1) vom Einschlag weg
 export function boomCamEye(p, dir, age, groundAt = () => -1e9) {
-  const C = BOOM_CAM, k = Math.min(1, Math.max(0, age)/C.ease), e = 1 - (1 - k)*(1 - k), d = C.d0 + (C.d1 - C.d0)*e;
-  const x = p[0] + dir[0]*d, z = p[2] + dir[2]*d;
-  return [x, Math.max(p[1] + C.h0 + (C.h1 - C.h0)*e, groundAt(x, z) + C.clear), z];
+  const C = BOOM_CAM, d = C.d1 + C.drift*Math.max(0, age - C.ease), x = p[0] + dir[0]*d, z = p[2] + dir[2]*d;
+  return [x, Math.max(p[1] + C.h1, groundAt(x, z) + C.clear), z];
+}
+// Kamerafahrt: von from (Auge vor dem Treffer) zum Ziel; weicher Anfang und weiches Ende
+export function boomCamPath(from, p, dir, age, groundAt = () => -1e9) {
+  const k = Math.min(1, Math.max(0, age)/BOOM_CAM.ease), e = k*k*(3 - 2*k), E = boomCamEye(p, dir, age, groundAt);
+  const x = from[0] + (E[0] - from[0])*e, z = from[2] + (E[2] - from[2])*e;
+  return [x, Math.max(from[1] + (E[1] - from[1])*e, groundAt(x, z) + Math.min(BOOM_CAM.clear, 0.3 + e*BOOM_CAM.clear)), z];
 }
 // Richtung (waagrecht, Länge 1) vom Explosionspunkt p zur Kamera. from: Auge im Bild davor; blocked(a, b): Sicht a -> b verdeckt?
 export function boomCamDir(p, from, blocked = () => false) {
@@ -193,15 +201,28 @@ export function boomCamDir(p, from, blocked = () => false) {
   if (l < 0.3) { dx = 0; dz = 1; l = 1; }
   dx /= l; dz /= l;
   for (const a of [0, 0.6, -0.6, 1.2, -1.2, 1.9, -1.9, Math.PI]) {
-    const c = Math.cos(a), sn = Math.sin(a), d = [dx*c - dz*sn, 0, dx*sn + dz*c], e = boomCamEye(p, d, BOOM_CAM.ease);
-    if (!blocked(e, p)) return d;
+    const c = Math.cos(a), sn = Math.sin(a), d = [dx*c - dz*sn, 0, dx*sn + dz*c], e = boomCamEye(p, d, BOOM_CAM.ease), e2 = boomCamEye(p, d, CHARGE.delay);
+    if (!blocked(e, p) && !blocked(e2, e)) return d;   // frei am Ende der Fahrt und auf dem Weg zurück (drift)
   }
   return [dx, 0, dz];
 }
-// Jüngste Explosion, solange die Außenansicht gilt (sonst null). now: performance.now()
+// Jüngste Explosion, solange die Außenansicht gilt (ab dem Treffer, sonst null). now: performance.now()
 export function boomView(now) {
-  const b = booms[booms.length - 1];
-  return b && now - b.t >= 0 && now - b.t < CHARGE.delay*1000 ? b : null;
+  const b = booms[booms.length - 1], h = b ? b.h ?? b.t : 0;
+  return b && now - h >= 0 && now - h < CHARGE.delay*1000 ? b : null;
+}
+// Ladung zünden (Prompt 283). p: Lage der Drohne. o: from (Lage der Drohne), v (Geschwindigkeit), q (Lage im Raum),
+// obj ({ kind, ref }: getroffenes Objekt) und aim (Mitte des Objekts). Mit Objekt fliegt die Drohne erst hinein: Der Einschlag
+// liegt 60 % des Wegs zur Mitte, die Drohne braucht dafür lead Sekunden (mit ihrem Tempo, 0,03 bis 0,3 s), erst dann zündet die
+// Ladung. Ergebnis: der Eintrag in booms.
+export function chargeBoom(p, o = {}) {
+  const now = performance.now(), from = (o.from || p).slice(), v = o.v || [0, 0, 0];
+  const at = o.aim ? vAdd(from, vScale(vSub(o.aim, from), 0.6)) : p.slice(), dist = vLen(vSub(at, from));
+  const lead = dist > 0.01 ? Math.min(0.3, Math.max(0.03, dist/Math.max(vLen(v), 5))) : 0;
+  const b = { p: at, t: now + lead*1000, h: now, from, q: (o.q || [0, 0, 0, 1]).slice(), seed: Math.floor(now*7.3) % 100000, obj: o.obj || null };
+  fx.boom(lead); booms.push(b); while (booms.length > 8) booms.shift();
+  if (o.obj) o.obj.ref.boomT = b.t;   // ab da ist das Objekt zerstört (Darstellung)
+  return b;
 }
 // Welche Ziele der Auftrag hat (F2: „Gemischt“ = hunt4 hat Fahrzeuge und Drohnen; die Aufklärung nutzt die Fahrzeuge mit)
 export const huntDrones = () => scen.id === 'hunt' || scen.id === 'hunt4';
@@ -220,7 +241,6 @@ function chargeTouch() {
   if (s.armAir && chargeLeft() === 0) crash('Aufprall');
 }
 function chargeArm() { if (!game.sim.armed && chargeLeft() === 0) { game.sim.armed = true; banner('LADUNG SCHARF', 'Zündet bei Aufprall oder am Ziel'); } }
-export function chargeBoom(p) { fx.boom(); booms.push({ p: p.slice(), t: performance.now() }); while (booms.length > 8) booms.shift(); }
 // Ladung gezündet, die nächste Drohne kommt von selbst: kein Neustart durch Tippen oder Taste, kein Zurückspulen (Prüfung Nr. 6, 7)
 const chargeWait = () => chargeOn() && !!game.sim.armed && game.state === 'crashed' && !st.done;
 // Nach dem Zünden: neue Drohne fällig? Liefert true, wenn jetzt eine neue Drohne starten soll (Aufrufer setzt sie an den Start).
@@ -459,6 +479,13 @@ export const huntNeed = () => Math.min((mis.huntX ?? cfg.huntX) || 5, huntTotal(
 // Abgehoben: mehr als 0,1 m über dem Boden. Die Drohne erscheint 5 mm über dem Boden und galt sonst sofort als gestartet (Prüfung Nr. 3).
 const lifted = s => !s.grounded && s.p[1] - PHYS.foot - solidH(s.p[0], s.p[2]) > 0.1;
 const HUNT_OFF = [0, -1e6, 0];
+// Gerade getroffenes Ziel für die Explosion (Prompt 283): { obj, aim } oder leer. Neu getroffen: noch ohne boomT.
+function huntHitObj() {
+  for (const v of vehicles) if (v.state === 'hit' && v.boomT === undefined) return { obj: { kind: 'veh', ref: v }, aim: [v.x, (v.y || 0) + VEH_HALF[1], v.z] };
+  for (const t of targets) if (t.state !== 'fly' && t.boomT === undefined && huntDrones()) return { obj: { kind: 'tgt', ref: t }, aim: t.p };
+  for (const t of aircraft) if (t.state !== 'fly' && t.boomT === undefined && scen.id === 'hunt3') return { obj: { kind: 'air', ref: t }, aim: t.p };
+  return {};
+}
 function checkHunt(a, b, h) {
   const s = game.sim;
   if (chargeOn() && !s.armed) a = b = HUNT_OFF;   // Ladung noch nicht scharf: Ziele bewegen sich weiter, zählen aber nicht (Prompt 226, Prüfung Nr. 1)
@@ -471,8 +498,8 @@ function checkHunt(a, b, h) {
   st.hits += n;
   if (bal) fx.pop(); else fx.beep(1100, 0.12);
   if (st.hits >= huntNeed()) finish(s.t - (st.takeoff ?? s.t));
-  else banner(bal ? 'BALLON GETROFFEN' : 'ZIEL GETROFFEN', st.hits + ' / ' + huntNeed() + (pts ? '  +' + pts + ' Punkte' : ''));
-  if (chargeOn()) { chargeBoom(s.p); if (!st.done) { crash('Sprengladung im Ziel gezündet'); game.crashes--; } else { fx.crash(); game.payload = 0; s.armed = false; } return; }   // Treffer ist kein Absturz   // Ladung gezündet, Drohne verbraucht
+  else if (!chargeOn()) banner(bal ? 'BALLON GETROFFEN' : 'ZIEL GETROFFEN', st.hits + ' / ' + huntNeed() + (pts ? '  +' + pts + ' Punkte' : ''));
+  if (chargeOn()) { chargeBoom(s.p, { from: s.p, v: s.v, q: s.q, ...huntHitObj() }); if (!st.done) { crash('Sprengladung im Ziel gezündet, Treffer ' + st.hits + ' / ' + huntNeed()); game.crashes--; } else { fx.crash(); game.payload = 0; s.armed = false; } return; }   // Treffer ist kein Absturz   // Ladung gezündet, Drohne verbraucht
   if (!bal) game.pendingRespawn = true;   // Drohne startet neu am Startplatz, kein Einschlag nach dem Anflug. Mit Ballons: weiterfliegen
 }
 
