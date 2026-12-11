@@ -4,9 +4,10 @@
 //   - Der Autopilot stellt die Knüppel wie ein Pilot, im Modus „Angle“ (die Drohne hält sich selbst gerade): Höhe halten,
 //     auf den nächsten Wegpunkt lenken, ruhig mit cruise m/s fliegen. Flugbild, Ton und Absturz bleiben wie im Spiel.
 //   - Die Route entsteht laufend: immer ahead Wegpunkte voraus, je leg m weiter in einem Bogen nach vorn (bis ±cone rad),
-//     clear m über dem höchsten Boden darunter, Weg frei von Gebäuden, Bäumen und Hindernissen. Von cand Vorschlägen gewinnt
+//     clear m über dem höchsten Boden darunter (Nutzer, Prompt 286: viel Höhe, damit man weit sieht), Weg frei von Gebäuden, Bäumen und Hindernissen. Von cand Vorschlägen gewinnt
 //     der, der zu Orten führt, an denen die Drohne noch nicht war (Raster 100 m), in der echten Welt gern über Wasser.
-//   - Jede Eingabe (Taste, Berührung, Knüppel der Funke) übernimmt sofort. Nach idle s ohne Eingabe fliegt die Demo weiter:
+//   - Jede Eingabe (Taste, Berührung, Knüppel der Funke) übernimmt sofort, mit den eigenen Einstellungen (Flugmodus,
+//     Kamera, Akku, Spur; Prompt 286). Nach idle s ohne Eingabe fliegt die Demo weiter:
 //     von der Stelle aus, an der die Drohne ist; liegt sie zerstört, umgedreht oder fest, nach wait s neu am letzten freien
 //     Wegpunkt, schwebend.
 // Alle Zahlen sind Schätzungen, so gewählt, dass der Flug ruhig aussieht und die Landschaft gut zu sehen ist.
@@ -19,7 +20,7 @@ import { colliders } from './world.js';
 import { scen } from './scenario.js';
 import { town } from './town.js';
 
-export const DEMO = { idle: 30, cruise: 9, clear: [14, 30], leg: [60, 140], cone: 1.1, ahead: 3, near: 25, cand: 8, wait: 3,
+export const DEMO = { idle: 30, cruise: 9, clear: [50, 100], leg: [80, 180], cone: 1.1, ahead: 3, near: 25, cand: 8, wait: 3,
   reach: 2500, map: 215, tilt: 0.5, yawMax: 0.3, padDev: 0.15, stuck: 5, words: 'demo' };
 // on: Demo an; user: Mensch steuert gerade; idleT: s ohne Eingabe; wps: Wegpunkte, i: nächster; safe: letzter freier Punkt
 export const demo = { on: false, user: false, idleT: 0, wps: [], i: 0, W: null, base: null, btn: false, downT: 0, slowT: 0, safe: null,
@@ -39,10 +40,11 @@ export function demoWorld() {
   if (rw.on && rw.meta) {
     const W = placeReal(), h = rw.meta.home;
     W.inside = (x, z) => !!rwTileAt(x, z) && Math.hypot(x - h[0], z - h[1]) < DEMO.reach;   // home: [x, z]
+    W.home = [h[0], h[1]];
     return W;
   }
   return { groundH: solidH, wet: () => false, free: (p, r) => p[1] - r > solidH(p[0], p[2]) && demoBoxFree(p, r, colliders) && demoBoxFree(p, r, town),
-    inside: (x, z) => Math.abs(x) < DEMO.map && Math.abs(z) < DEMO.map, bounds: [-DEMO.map, -DEMO.map, DEMO.map, DEMO.map] };
+    inside: (x, z) => Math.abs(x) < DEMO.map && Math.abs(z) < DEMO.map, home: [0, 0], bounds: [-DEMO.map, -DEMO.map, DEMO.map, DEMO.map] };
 }
 const demoCell = (x, z) => Math.floor(x/100)*100003 + Math.floor(z/100);
 // Höchster Boden auf der Strecke a -> b (alle 8 m)
@@ -68,7 +70,13 @@ export function demoWp(W, a, dir, R = demo.rnd) {
     }
     if (best) return best;
   }
-  return [a[0], a[1] + 15, a[2]];   // nichts frei: steigen und neu suchen
+  // Nichts frei: Liegt a außerhalb (der Mensch ist weit weggeflogen), zurück zur Mitte; sonst steigen und neu suchen
+  const h = W.home || [a[0], a[2]], dx = h[0] - a[0], dz = h[1] - a[2], l = Math.hypot(dx, dz);
+  if (W.inside(a[0], a[2]) || l < 1) return [a[0], a[1] + 15, a[2]];
+  const d = Math.min(l, DEMO.leg[1]), b = [a[0] + dx/l*d, 0, a[2] + dz/l*d];
+  b[1] = Math.max(a[1], demoTop(W, a, b) + DEMO.clear[0]);
+  for (let k = 0; k < 6 && !(W.free(b, 5) && pathClearW(W, a, b, 5, 3)); k++) b[1] += 15;
+  return b;
 }
 // Route ab der Lage p mit Blickrichtung dir neu beginnen: erst senkrecht auf Flughöhe, dann weiter
 export function demoReplan(W, p, dir) {
@@ -112,7 +120,7 @@ export function demoSticks(s, dt, W = demo.W) {
   // Höhe: Ziel ist die Höhe des Wegpunkts, aber nie weniger als clear[0] über dem Boden hier und 20 m voraus
   const look = vAdd(s.p, vScale(fh, 20)), floor = Math.max(W.groundH(s.p[0], s.p[2]), W.groundH(look[0], look[2])) + DEMO.clear[0]*0.7;
   const hT = Math.max(T[1], floor) + (blocked ? 8 : 0);
-  const vz = clamp((hT - s.p[1])*0.6, -2.5, blocked ? 5 : 3.5), az = clamp(1.8*(vz - s.v[1]), -6, 6);
+  const vz = clamp((hT - s.p[1])*0.6, -3, 5), az = clamp(1.8*(vz - s.v[1]), -6, 6);
   const tilt = Math.max(0.3, u[1]), thr = clamp(hoverThrottle()*Math.sqrt(Math.max(0.2, (9.81 + az)/(9.81*tilt))), 0.06, 0.95);
   demo.slowT = Math.hypot(s.v[0], s.v[2]) < 0.6 && hd > 8 ? demo.slowT + dt : 0;
   return { pitch, roll, yaw, thr };
@@ -127,11 +135,19 @@ export function demoPadMoved(axes, buttons, base) {
 }
 export const demoBase = (axes, buttons) => ({ axes: axes.slice(), buttons: buttons.map(b => !!(b && b.pressed)) });
 
-// Eingabe vom Menschen (Taste, Berührung): übernimmt sofort, Uhr für die Rückgabe von vorn. Gas auf Schweben: Die Tastatur
-// ändert das Gas nur schrittweise; sonst stiege die Drohne mit dem Gas der Demo (Steigflug) weiter, bis man gegensteuert.
+// Einstellungen, die die Demo für ihren Flug setzt. fc (Regler) bleibt auch beim Eingreifen der eigene: Betaflight müsste
+// mit Gas ganz unten neu scharf geschaltet werden, in der Luft fiele die Drohne.
+const DEMO_CFG = { mode: 'angle', infBat: true, fc: 'own', cam: 'chase', trail: false };
+// Eingabe vom Menschen (Taste, Berührung): übernimmt sofort, Uhr für die Rückgabe von vorn. Eigene Einstellungen zurück
+// (Prompt 286: Flugmodus, Kamera, OSD). Gas auf Schweben: Die Tastatur ändert das Gas nur schrittweise; sonst stiege die
+// Drohne mit dem Gas der Demo (Steigflug) weiter, bis man gegensteuert.
 export function demoPoke(now = performance.now()) {
   if (!demo.on) return;
-  if (!demo.user) { demo.user = true; game.throttle = hoverThrottle(); if (demo.saved) cfg.cam = demo.saved.cam; say('Du steuerst. Nach ' + DEMO.idle + ' s ohne Eingabe fliegt die Demo weiter.', 2.5); }
+  if (!demo.user) {
+    demo.user = true; game.throttle = hoverThrottle();
+    if (demo.saved) { Object.assign(cfg, demo.saved, { fc: DEMO_CFG.fc }); game.cfgKeep = { fc: demo.saved.fc }; }   // gespeichert wird, was der Mensch jetzt wählt
+    say('Du steuerst. Nach ' + DEMO.idle + ' s ohne Eingabe fliegt die Demo weiter.', 2.5);
+  }
   demo.idleT = 0; demo.inAt = now;
 }
 // Demo ein: Einstellungen für den Flug merken und setzen (Angle, Akku unendlich, eigener Regler, Verfolgerkamera, ohne Flugspur). Gespeichert
@@ -139,7 +155,7 @@ export function demoPoke(now = performance.now()) {
 export function demoStart(p, dir) {
   if (!demo.on) { demo.saved = { mode: cfg.mode, infBat: cfg.infBat, fc: cfg.fc, cam: cfg.cam, trail: cfg.trail }; game.cfgKeep = demo.saved; }
   demo.on = true; demo.user = false; demo.idleT = 0; demo.base = null; demo.seen.clear(); demo.slowT = 0; demo.downT = 0;
-  cfg.mode = 'angle'; cfg.infBat = true; cfg.fc = 'own'; cfg.cam = 'chase'; cfg.trail = false;
+  Object.assign(cfg, DEMO_CFG);
   demo.W = demoWorld(); demo.safe = null;
   demoReplan(demo.W, p, dir); demo.sim = game.sim;
 }
@@ -153,7 +169,7 @@ export function demoToggle() {
 export function demoStop() {
   if (!demo.on) return;
   demo.on = false; demo.user = false;
-  if (demo.saved) Object.assign(cfg, demo.saved);
+  if (demo.saved) Object.assign(cfg, demo.user ? { fc: demo.saved.fc } : demo.saved);   // steuert der Mensch gerade: seine Wahl bleibt
   demo.saved = null; game.cfgKeep = null;
 }
 export const demoDir = s => { const f = qRot(s.q, [0, 0, -1]), l = Math.hypot(f[0], f[2]) || 1; return [f[0]/l, 0, f[2]/l]; };
@@ -169,7 +185,9 @@ export function demoTick(dt, pad, now = performance.now()) {
   if (demo.user) {
     demo.idleT = (now - demo.inAt)/1000;   // echte Zeit: bei wenigen Bildern je Sekunde ist dt begrenzt (0,1 s)
     if (demo.idleT < DEMO.idle) return false;
-    demo.user = false; demo.base = null; cfg.cam = 'chase'; demo.downT = 0;   // Demo übernimmt wieder
+    // Demo übernimmt wieder: was der Mensch inzwischen gewählt hat (etwa Acro, andere Kamera), gilt beim nächsten Eingreifen
+    if (demo.saved) { for (const k in demo.saved) if (k !== 'fc') demo.saved[k] = cfg[k]; game.cfgKeep = demo.saved; }
+    demo.user = false; demo.base = null; Object.assign(cfg, DEMO_CFG); demo.downT = 0;
     say('Demo fliegt weiter', 2);
     if (game.state === 'fly') demoReplan(demo.W, game.sim.p, demoDir(game.sim));
   }

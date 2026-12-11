@@ -920,9 +920,10 @@ $('bFreeze').addEventListener('click', toggleFreeze);
 // Zustand an den Knöpfen zeigen: Ein/Aus gelb, solange nicht scharf; Einfrieren orange, solange eingefroren. Je Bild geprüft, nur bei Wechsel geschrieben.
 let flyKey = '';
 export function syncFlyBtns() {
-  const k = (game.armed ? 'a' : 'd') + (game.frozen ? 'f' : '');
+  const k = (game.armed ? 'a' : 'd') + (game.frozen ? 'f' : '') + cfg.mode;   // Flugmodus: setzt auch der Demo-Flug
   if (k === flyKey) return;
   flyKey = k; $('bArm').classList.toggle('warn', !game.armed); $('bFreeze').classList.toggle('on', !!game.frozen);
+  $('bMode').textContent = cfg.mode === 'acro' ? 'ACR' : 'ANG';
 }
 // App im Hintergrund oder Bildschirm gesperrt: Einstellungen zeigen, Simulation pausieren, Ton aus
 function toBackground() { if (!game.paused) openMenu('settings'); audioPause(); }

@@ -26,7 +26,7 @@ function start(s) {
   setScenario('free'); respawn(); demoStart(game.sim.p, [0, 0, -1]);
 }
 
-test('Demo fliegt auf der Spielkarte 120 s ohne Absturz, mit Abstand zum Boden und zügig', () => {
+test('Demo fliegt auf der Spielkarte 120 s ohne Absturz, hoch über dem Boden und zügig', () => {
   for (const s of [1, 2]) {
     start(s);
     let crashes = 0, minAgl = 1e9, maxV = 0, last = 'fly';
@@ -35,11 +35,11 @@ test('Demo fliegt auf der Spielkarte 120 s ohne Absturz, mit Abstand zum Boden u
       if (game.state === 'crashed' && last === 'fly') crashes++;
       last = game.state;
       const p = game.sim.p;
-      if (f > 600) minAgl = Math.min(minAgl, p[1] - solidH(p[0], p[2]));
+      if (f > 1500) minAgl = Math.min(minAgl, p[1] - solidH(p[0], p[2]));
       maxV = Math.max(maxV, Math.hypot(game.sim.v[0], game.sim.v[2]));
     }
     assert.equal(crashes, 0, 'Seed ' + s);
-    assert.ok(minAgl > 5, 'Seed ' + s + ': tiefster Abstand ' + minAgl.toFixed(1) + ' m');
+    assert.ok(minAgl > 30, 'Seed ' + s + ': tiefster Abstand ' + minAgl.toFixed(1) + ' m');
     assert.ok(maxV > 6 && maxV < 12, 'Seed ' + s + ': Tempo ' + maxV.toFixed(1) + ' m/s');
     assert.ok(demo.seen.size >= 5, 'Seed ' + s + ': nur ' + demo.seen.size + ' Felder besucht');
     demoStop();
@@ -56,12 +56,14 @@ test('Demo setzt Angle, Akku unendlich, Verfolgerkamera, ohne Spur; Aus stellt d
   assert.equal(game.cfgKeep, null);
 });
 
-test('Eingabe übernimmt sofort; nach 30 s echter Zeit ohne Eingabe fliegt die Demo weiter', () => {
-  cfg.cam = 'fpv'; start(4);
+test('Eingabe übernimmt sofort mit den eigenen Einstellungen; nach 30 s echter Zeit fliegt die Demo weiter', () => {
+  cfg.cam = 'fpv'; cfg.mode = 'acro'; cfg.trail = true; cfg.infBat = false; cfg.fc = 'bf'; start(4);
   for (let f = 0; f < 600; f++) frame();
   demoPoke(now);
   assert.equal(demo.user, true);
-  assert.equal(cfg.cam, 'fpv', 'Kamera des Nutzers zurück');
+  assert.deepEqual([cfg.cam, cfg.mode, cfg.trail, cfg.infBat], ['fpv', 'acro', true, false], 'Kamera, Flugmodus, Spur, Akku des Nutzers zurück');
+  assert.equal(cfg.fc, 'own', 'Regler bleibt in der Luft der eigene');
+  cfg.mode = 'angle';   // der Nutzer wechselt im Flug auf Angle
   inp.pitch = 0.3;
   assert.equal(demoTick(1/60, null, now + 1000), false, 'Demo stellt die Knüppel nicht');
   assert.equal(inp.pitch, 0.3);
@@ -69,8 +71,12 @@ test('Eingabe übernimmt sofort; nach 30 s echter Zeit ohne Eingabe fliegt die D
   assert.equal(demoTick(0.1, null, now + (DEMO.idle - 1)*1000), false);
   assert.equal(demoTick(0.1, null, now + (DEMO.idle + 0.1)*1000), true);
   assert.equal(demo.user, false);
-  assert.equal(cfg.cam, 'chase');
+  assert.deepEqual([cfg.cam, cfg.mode, cfg.trail], ['chase', 'angle', false]);
+  assert.equal(demo.saved.mode, 'angle', 'seine Wahl gilt beim nächsten Eingreifen');
+  demoPoke(now + 40000);
   demoStop();
+  assert.deepEqual([cfg.cam, cfg.mode, cfg.fc], ['fpv', 'angle', 'bf'], 'nach dem Ausschalten wieder sein Regler');
+  cfg.fc = 'own';
 });
 
 test('Funke: kleine Ausschläge zählen nicht, große und neu gedrückte Tasten übernehmen', () => {
@@ -112,5 +118,18 @@ test('Nach einem Absturz: nach 3 s neu am letzten freien Wegpunkt, schwebend, De
   for (let f = 0; f < 600; f++) frame();
   assert.equal(game.state, 'fly');
   assert.ok(Math.hypot(game.sim.v[0], game.sim.v[2]) > 4, 'fliegt weiter');
+  demoStop();
+});
+
+test('Weit außerhalb der Karte (Mensch ist weggeflogen): die Demo fliegt zurück, statt endlos zu steigen', () => {
+  start(7);
+  const s = game.sim; s.p = [0, 60, -900]; s.v = [0, 0, 0];
+  demoTick(1/60, null, now);   // neue Route ab hier: nichts liegt in Reichweite
+  demo.wps = []; demo.i = 0;
+  demoStart(s.p, [0, 0, -1]);
+  for (let f = 0; f < 90*60; f++) frame();
+  assert.equal(game.state, 'fly');
+  assert.ok(Math.abs(game.sim.p[2]) < 300, 'zurück bei z = ' + game.sim.p[2].toFixed(0));
+  assert.ok(game.sim.p[1] < 200, 'nicht endlos gestiegen: ' + game.sim.p[1].toFixed(0) + ' m');
   demoStop();
 });
