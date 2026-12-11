@@ -34,6 +34,7 @@ Seite: https://bladeage.github.io/web-fpv/ (vor dem Test neu laden, damit der ne
 - [ ] A15 Zehnmal auf den Hintergrund des Hauptmenüs klicken: Der Knopf „DIS-Übung“ erscheint.
 - [ ] A16 Im Hauptmenü „demo“ tippen: Der Knopf „Demo-Flug“ erscheint. Spielkarte oder echte Welt wählen, starten: Die Drohne fliegt von selbst, unten steht „DEMO“, Kamera von außen.
 - [ ] A17 Vorher Acro und Drohnenkamera einstellen. Im Demo-Flug (50 bis 100 m hoch) eine Pfeiltaste drücken: „Du steuerst“, Acro, deine Kamera und dein OSD kommen zurück, die Drohne steigt nicht von selbst. 30 s nichts drücken: Ab 10 s vorher zählt „Demo fliegt weiter in N s“, danach fliegt die Demo weiter.
+- [ ] A17a Demo-Flug in der echten Welt 3 Minuten zusehen: Die Route führt meist über Orte, Wald, Wasser oder Hügel, selten länger über leere Felder.
 - [ ] A18 Im Freiflug „demo“ tippen: Demo-Flug an, nochmal „demo“: aus. Deine Einstellungen (Kamera, Flugmodus, Akku, Spur) sind danach wie vorher.
 
 ## B. Handy (Chrome auf Android oder Safari auf iPhone)
