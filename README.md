@@ -26,6 +26,7 @@ Ausgaben: `dist/fpvsim.html` und `dist/fpvsim.aspx` (für SharePoint, reines ASC
 | Funke, Gamepad | linker Knüppel | rechter Knüppel | freie Taste | Knopf ☰ oder Esc |
 
 - Flugmodus „Angle“ richtet die Drohne selbst gerade aus. „Acro“ steuert die Drehrate.
+- Nach dem Zünden einer Sprengladung zeigt das Bild den Einschlag von außen. Nach 1 s holt R, Tippen oder eine Taste an der Funke die nächste Drohne sofort.
 - Schwierigkeit „Lernen“ ist voreingestellt: Ballons in der Jagd, kein Schaden, Akku unendlich, durch Hindernisse. „Mittel“: ohne Ballons und Lernhilfen. „Schwer“: ohne Hilfen, mit Schaden und scharf schalten.
 - Mit Firefox oder Safari zeigt das Hauptmenü einmal einen Hinweis auf Edge oder Chrome (meist flüssiger).
 - Alle Tasten und die übrigen Funktionen stehen im Programm unter Einstellungen, Hilfe.
@@ -37,6 +38,13 @@ Ausgaben: `dist/fpvsim.html` und `dist/fpvsim.aspx` (für SharePoint, reines ASC
 3. Die Farben der Karte zeigen, welche amtlichen Daten es je Bundesland gibt: blau dazu das 3D-Mesh (NRW), grün Höhen oder Luftbild mit Bäumen und Gebäuden, gelb Höhen oder Luftbild mit Bäumen, rot nur Höhen oder Luftbild, dunkelgrau keine eigenen Daten. Wo ein Land Gebäude, Wald oder Gewässer nicht liefert, kommen sie aus OpenStreetMap.
 4. Ein Ort lädt 15 bis 200 MB und bleibt danach im Browser gespeichert. Gespeicherte Orte, Export und die Quellen der Länder stehen unter „Daten und Quellen“.
 
+### Demo-Flug (versteckt)
+
+1. Im Hauptmenü „demo“ tippen oder 2 s auf den Titel drücken. Der Knopf „Demo-Flug“ erscheint.
+2. Spielkarte oder echte Welt wählen und starten. Die Drohne fliegt von selbst durch die Landschaft, das Bild wechselt die Ansicht.
+3. Jede Taste, Berührung oder ein Knüppel der Funke übernimmt, mit deinen Einstellungen. Nach 30 s ohne Eingabe fliegt die Demo weiter.
+4. Im Freiflug schaltet „demo“ den Demo-Flug an und aus.
+
 ### Funke anschließen
 
 1. Die Funke per USB anstecken und als Gamepad (Joystick) anmelden. Bei EdgeTX: beim Anstecken „USB Joystick (HID)“ wählen.
@@ -47,7 +55,8 @@ Ausgaben: `dist/fpvsim.html` und `dist/fpvsim.aspx` (für SharePoint, reines ASC
 
 ## Für die Entwicklung
 
-- Stand 01.12.2026: Feinschliff zum Release umgesetzt, danach Nachbesserungen der echten Welt (Bäume, Gebäude und Wasser aus OpenStreetMap) und eine Fehlersuche (`docs/pruefung-2026-12-01.md`). Zusammenfassung und offene Punkte in `docs/abschluss-2026-11-24.md`, Plan in `docs/plan-feinschliff.md`. Versionshinweise: `docs/versionshinweise.md`. Test-Liste für echte Geräte: `docs/test-liste.md`.
+- Stand 11.12.2026: Feinschliff zum Release, danach echte Welt nachgebessert, Fehlersuche, Schwierigkeit als eine Wahl, Einschlag mit Explosion, schnellere echte Welt und der versteckte Demo-Flug. Zusammenfassung und offene Punkte in `docs/abschluss-2026-12-11.md` (davor `docs/abschluss-2026-11-24.md`). Versionshinweise: `docs/versionshinweise.md`. Test-Liste für echte Geräte: `docs/test-liste.md`.
+- Fehlersuche: `docs/pruefung-2026-12-01.md`. Bildrate der echten Welt: `docs/leistung-2026-12-11.md`. Plan des Feinschliffs: `docs/plan-feinschliff.md`.
 - Prüfung der Funktionen: `docs/pruefung-2026-11-24.md`. Funktionsprüfung zum Abschluss (25.11.2026): `docs/pruefung-2026-11-25.md`. Quellen der echten Welt: `docs/plan-quellen.md`.
 - Früherer Abschluss (13.11.2026): `docs/abschluss-2026-11-13.md`
 - Aufbau und Hintergrund: `docs/handover-2026-11-11.md` (ältere Übergaben: `docs/handover-2026-11-06.md`, `docs/handover-2026-10-30.md`)
@@ -126,6 +135,8 @@ Per Doppelklick (`file://`) laden Browser keine ES-Module.
 | `src/rwmesh.js` | 3D-Mesh NRW (Grafik „Foto 3D“) |
 | `src/geosearch.js` | Ortssuche (Nominatim) |
 | `src/device.js` | Geräteprofil: Größe der Zwischenspeicher nach Leistung des Rechners |
+| `src/blast.js` | Explosion und Einschlag: Feuerball, Rauch, Funken, Trümmer, brennendes Wrack (Teilchen) |
+| `src/demo.js` | Demo-Flug: Autopilot, Zufallsroute mit Bewertung der Umgebung, Übernahme und Rückgabe, Kameraregie |
 | `src/notes.js` | Versionshinweise und Quellen für die Seite „Über das Programm“ |
 | `tools/build.mjs` | Build ohne Abhängigkeiten |
 | `tools/aspx.mjs` | ASPX-Konverter (Node-Port von `tools/to_aspx.py`) |
@@ -137,7 +148,7 @@ Per Doppelklick (`file://`) laden Browser keine ES-Module.
 | `sitl/` | Quellen und Build-Skript für Betaflight als WebAssembly |
 | `test/` | Tests mit `node:test` |
 
-`math`, `format`, `state`, `world`, `physics`, `gamepad`, `scenario`, `drone`, `osd`, `signal`, `targets`, `vehicles`, `bf`, `balloon`, `aircraft`, `town`, `eggs`, `birds`, `ambient`, `pilot`, `geo`, `realworld`, `rwload`, `rwwms`, `rwdlm`, `rwworker`, `rwstore`, `dis`, `distypes`, `verbund`, `place`, `demap`, `daylight`, `roads`, `traffic`, `rwroads`, `boats`, `rwmesh`, `geosearch`, `device`, `rws2` und `rwvt` laufen ohne DOM und WebGL. Die Tests importieren sie direkt in Node; `test/domfree.test.mjs` prüft die Regel.
+`math`, `format`, `state`, `world`, `physics`, `gamepad`, `scenario`, `drone`, `osd`, `signal`, `targets`, `vehicles`, `bf`, `balloon`, `aircraft`, `town`, `eggs`, `birds`, `ambient`, `pilot`, `geo`, `realworld`, `rwload`, `rwwms`, `rwdlm`, `rwworker`, `rwstore`, `dis`, `distypes`, `verbund`, `place`, `demap`, `daylight`, `roads`, `traffic`, `rwroads`, `boats`, `rwmesh`, `geosearch`, `device`, `rws2`, `rwvt`, `blast` und `demo` laufen ohne DOM und WebGL. Die Tests importieren sie direkt in Node; `test/domfree.test.mjs` prüft die Regel.
 
 ## Daten „Echte Welt“
 

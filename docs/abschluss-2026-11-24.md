@@ -1,5 +1,7 @@
 # Abschluss 24.11.2026
 
+Fortsetzung: `docs/abschluss-2026-12-11.md` (Stand 11.12.2026).
+
 Stand nach dem Feinschliff zum Release. Wer weiterarbeitet, liest zuerst dieses Dokument, dann `docs/plan-feinschliff.md` und `docs/pruefung-2026-11-24.md`.
 
 ## Was seit dem 13.11.2026 dazukam
