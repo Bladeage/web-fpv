@@ -33,7 +33,23 @@ export const DEMO_SEE = { r: 64, bld: 0.35, tree: 0.6, wet: 0.3, relief: 40, map
   here: 1, ahead: 0.5, look: 120, goal: 0.7, empty: 0.4, emptyPen: 0.4, cone: 0.6, leg: 0.6 };   // cone, leg: über Sehenswertem
 // on: Demo an; user: Mensch steuert gerade; idleT: s ohne Eingabe; wps: Wegpunkte, i: nächster; safe: letzter freier Punkt
 export const demo = { on: false, user: false, idleT: 0, wps: [], i: 0, W: null, base: null, btn: false, downT: 0, slowT: 0, safe: null,
-  seen: new Map(), saved: null, rnd: Math.random, last: '', dir: null, sim: null, inAt: 0, goal: null };
+  seen: new Map(), saved: null, rnd: Math.random, last: '', dir: null, sim: null, inAt: 0, goal: null, cam: null };
+
+// Kameraregie (Prompt 288): Während die Demo fliegt, wechselt das Bild alle shot s die Einstellung, wie im Fernsehen.
+//   chase  Verfolger (wie sonst)              fpv    Drohnenkamera (wie sonst)
+//   high   Überblick: back m hinter, up m über der Drohne, Blick ahead m voraus (die Landschaft, in die sie fliegt)
+//   side   Seitenfahrt: off m neben der Drohne, up m höher, fährt mit
+//   orbit  Kreisflug: r m um die Drohne, up m höher, rate rad/s
+//   fly    Vorbeiflug: feste Kamera ahead m weiter auf der geplanten Route, side m daneben, up m höher; Schnitt, wenn die
+//          Drohne past m vorbei oder weiter als far m weg ist
+// Bei chase und fpv zeichnet render.js wie sonst (cfg.cam), sonst nimmt es Auge, Blickpunkt und Blickfeld aus demo.cam.
+// Mitfahrende Einstellungen gleiten weich nach (ease 1/s). Sieht die Kamera die Drohne hidden s lang nicht (Gebäude, Bäume,
+// Gelände dazwischen) oder steckt sie in etwas, wird früher geschnitten. Nie zweimal dieselbe Einstellung hintereinander.
+// Gewichte w: wie oft eine Einstellung kommt; fov: Blickfeld in Grad (enger als die Drohnenkamera, ruhiger). Schätzungen.
+export const DEMO_CAM = { shot: [8, 14], w: { chase: 3, high: 3, side: 2, orbit: 2, fly: 2, fpv: 1 },
+  high: { back: 12, up: 6, ahead: 12, fov: 60 }, side: { off: 7, up: 1.5, fov: 60 }, orbit: { r: 8, up: 2.5, rate: 0.25, fov: 65 },
+  fly: { ahead: 45, side: 9, up: 1.5, past: 30, far: 70, fov: 60, zoom: 4, fovMin: 20 }, ease: 1.5, check: 0.5, hidden: 1, ground: 3 };
+// fly zoomt: Bildbreite an der Drohne etwa 2 x zoom m (Drohne gut sichtbar), Blickfeld fovMin bis fov Grad
 
 // Welt für die Planung: Boden, frei (Kugel um p mit Radius r) und Grenzen. Echte Welt: geladene Kacheln bis reach m vom Start.
 // Spielkarte: Hindernisse und die kleine Stadt (Quader mit Drehung), Rand map m.
@@ -218,7 +234,7 @@ export function demoStart(p, dir) {
   if (!demo.on) { demo.saved = { mode: cfg.mode, infBat: cfg.infBat, fc: cfg.fc, cam: cfg.cam, trail: cfg.trail }; game.cfgKeep = demo.saved; }
   demo.on = true; demo.user = false; demo.idleT = 0; demo.base = null; demo.seen.clear(); demo.slowT = 0; demo.downT = 0;
   Object.assign(cfg, DEMO_CFG);
-  demo.W = demoWorld(); demo.safe = null;
+  demo.W = demoWorld(); demo.safe = null; demo.cam = null;
   demoReplan(demo.W, p, dir); demo.sim = game.sim;
 }
 // Demo im Flug ein- oder ausschalten (Geheimwort): nur im Freiflug auf der Spielkarte oder in der echten Welt, nicht in der DIS-Übung
@@ -234,6 +250,97 @@ export function demoStop() {
   if (demo.saved) Object.assign(cfg, demo.user ? { fc: demo.saved.fc } : demo.saved);   // steuert der Mensch gerade: seine Wahl bleibt
   demo.saved = null; game.cfgKeep = null;
 }
+// Waagrechte Flugrichtung: aus dem Tempo, langsam aus der Nase
+function demoHead(s) {
+  const l = Math.hypot(s.v[0], s.v[2]);
+  return l > 2 ? [s.v[0]/l, 0, s.v[2]/l] : demoDir(s);
+}
+// Gewünschtes Auge und Blickpunkt der Einstellung C für die Lage s; null bei chase und fpv (zeichnet render.js)
+export function demoCamWant(C, s, W = demo.W) {
+  const p = s.p, h = demoHead(s), r = [-h[2]*C.side, 0, h[0]*C.side], K = DEMO_CAM[C.kind];
+  let eye, look = p;
+  if (C.kind === 'high') { eye = [p[0] - h[0]*K.back, p[1] + K.up, p[2] - h[2]*K.back]; look = [p[0] + h[0]*K.ahead, p[1], p[2] + h[2]*K.ahead]; }
+  else if (C.kind === 'side') eye = [p[0] + r[0]*K.off, p[1] + K.up, p[2] + r[2]*K.off];
+  else if (C.kind === 'orbit') eye = [p[0] + Math.cos(C.a)*K.r, p[1] + K.up, p[2] + Math.sin(C.a)*K.r];
+  else if (C.kind === 'fly') eye = C.fix;
+  else return null;
+  if (W) eye = [eye[0], Math.max(eye[1], W.groundH(eye[0], eye[2]) + DEMO_CAM.ground), eye[2]];
+  return { eye, look };
+}
+// Sieht das Auge die Drohne? Strecke alle 4 m frei (Kugel 0,5 m), die letzten 3 m vor der Drohne zählen nicht
+export function demoCamSees(W, eye, p) {
+  const d = vSub(p, eye), l = vLen(d);
+  if (!W.free(eye, 1)) return false;
+  for (let x = 0; x < l - 3; x += 4) if (!W.free(vAdd(eye, vScale(d, x/l)), 0.5)) return false;
+  return true;
+}
+// Punkt d m weiter auf der geplanten Route ab p, mit der Richtung des Abschnitts dort: { q, h }
+export function demoRouteAt(p, d) {
+  let a = p, h = null;
+  for (let i = demo.i; i < demo.wps.length; i++) {
+    const b = demo.wps[i], l = Math.hypot(b[0] - a[0], b[2] - a[2]);
+    if (l < 1e-3) continue;
+    h = [(b[0] - a[0])/l, 0, (b[2] - a[2])/l];
+    if (l >= d) return { q: [a[0] + h[0]*d, a[1] + (b[1] - a[1])*d/l, a[2] + h[2]*d], h };
+    d -= l; a = b;
+  }
+  return h ? { q: a.slice(), h } : null;
+}
+// Nächste Einstellung (zufällig nach Gewicht, nicht dieselbe), mit freier Sicht; sonst Verfolger
+export function demoCamPick(s, W = demo.W, R = demo.rnd) {
+  const last = demo.cam ? demo.cam.kind : '', w = DEMO_CAM.w, h = demoHead(s);
+  for (let k = 0; k < 6; k++) {
+    let tot = 0; for (const n in w) if (n !== last) tot += w[n];
+    let x = R()*tot, kind = 'chase';
+    for (const n in w) { if (n === last) continue; x -= w[n]; if (x <= 0) { kind = n; break; } }
+    const side = R() < 0.5 ? -1 : 1, F = DEMO_CAM.fly;
+    const C = { kind, t: 0, dur: DEMO_CAM.shot[0] + R()*(DEMO_CAM.shot[1] - DEMO_CAM.shot[0]), side, a: Math.atan2(h[0]*side, -h[2]*side), hd: h,
+      fix: null, eye: null, look: null, fov: (DEMO_CAM[kind] || {}).fov || 0, hid: 0, chk: 0 };
+    let at = null;
+    if (kind === 'fly') {
+      at = demoRouteAt(s.p, F.ahead) || { q: [s.p[0] + h[0]*F.ahead, s.p[1], s.p[2] + h[2]*F.ahead], h };
+      C.fix = [at.q[0] - at.h[2]*side*F.side, at.q[1] + F.up, at.q[2] + at.h[0]*side*F.side]; C.hd = at.h;
+    }
+    const e = demoCamWant(C, s, W);
+    if (e) {
+      if (W && !demoCamSees(W, e.eye, s.p)) continue;
+      if (at && W && !demoCamSees(W, e.eye, at.q)) continue;   // auch die Stelle, an der sie vorbeikommt
+      C.eye = e.eye; C.look = e.look.slice();
+    }
+    return C;
+  }
+  return { kind: last === 'chase' ? 'high' : 'chase', t: 0, dur: DEMO_CAM.shot[0], side: 1, a: 0, hd: h, fix: null, eye: null, look: null, fov: 0, hid: 0, chk: 0 };
+}
+// Schnitt auf C: Verfolger und Drohnenkamera über cfg.cam (die gespeicherten Einstellungen bleiben, game.cfgKeep)
+function demoCamCut(C, s) {
+  demo.cam = C;
+  cfg.cam = C.kind === 'fpv' ? 'fpv' : 'chase';
+  if (C.kind === 'chase') { const h = demoHead(s); game.camPos = [s.p[0] - h[0]*3, s.p[1] + 1, s.p[2] - h[2]*3]; game.camHeading = h; }   // gleich hinter der Drohne
+}
+// Je Bild, solange die Demo fliegt
+export function demoCamTick(dt, s, W = demo.W) {
+  let C = demo.cam;
+  if (!C) { demoCamCut(demoCamPick(s, W), s); return; }
+  C.t += dt;
+  if (C.kind === 'orbit') C.a += DEMO_CAM.orbit.rate*C.side*dt;
+  let done = C.t > C.dur;
+  if (C.kind === 'fly') done = done || (s.p[0] - C.fix[0])*C.hd[0] + (s.p[2] - C.fix[2])*C.hd[2] > DEMO_CAM.fly.past || vLen(vSub(s.p, C.fix)) > DEMO_CAM.fly.far;
+  const e = demoCamWant(C, s, W);
+  if (e) {
+    const k = C.kind === 'fly' ? 1 : Math.min(1, dt*DEMO_CAM.ease), kl = Math.min(1, dt*4);
+    C.eye = C.eye ? vAdd(C.eye, vScale(vSub(e.eye, C.eye), k)) : e.eye.slice();
+    C.look = C.look ? vAdd(C.look, vScale(vSub(e.look, C.look), kl)) : e.look.slice();
+    if (C.kind === 'fly') {   // mitzoomen: weit weg eng, beim Vorbeiflug weit
+      const F = DEMO_CAM.fly, want = clamp(2*Math.atan(F.zoom/Math.max(1, vLen(vSub(s.p, C.eye))))*180/Math.PI, F.fovMin, F.fov);
+      C.fov += (want - C.fov)*Math.min(1, dt*3);
+    }
+    if (W && (C.chk += dt) >= DEMO_CAM.check) { C.hid = demoCamSees(W, C.eye, s.p) ? 0 : C.hid + C.chk; C.chk = 0; }
+    done = done || C.hid >= DEMO_CAM.hidden;
+  }
+  if (done) demoCamCut(demoCamPick(s, W), s);
+}
+// Für render.js: Auge, Blickpunkt, Blickfeld der Einstellung, wenn sie nicht Verfolger oder Drohnenkamera ist; sonst null
+export const demoView = () => (demo.on && !demo.user && game.state === 'fly' && demo.cam && demo.cam.eye ? demo.cam : null);
 export const demoDir = s => { const f = qRot(s.q, [0, 0, -1]), l = Math.hypot(f[0], f[2]) || 1; return [f[0]/l, 0, f[2]/l]; };
 // Je Bild nach der Eingabe (main.js): Rückgabe nach idle s, Neustart nach Absturz, sonst Knüppel setzen.
 // pad: { connected, axes, buttons } der Funke. Liefert true, wenn die Demo gerade fliegt.
@@ -249,7 +356,7 @@ export function demoTick(dt, pad, now = performance.now()) {
     if (demo.idleT < DEMO.idle) return false;
     // Demo übernimmt wieder: was der Mensch inzwischen gewählt hat (etwa Acro, andere Kamera), gilt beim nächsten Eingreifen
     if (demo.saved) { for (const k in demo.saved) if (k !== 'fc') demo.saved[k] = cfg[k]; game.cfgKeep = demo.saved; }
-    demo.user = false; demo.base = null; Object.assign(cfg, DEMO_CFG); demo.downT = 0;
+    demo.user = false; demo.base = null; Object.assign(cfg, DEMO_CFG); demo.downT = 0; demo.cam = null;
     say('Demo fliegt weiter', 2);
     if (game.state === 'fly') demoReplan(demo.W, game.sim.p, demoDir(game.sim));
   }
@@ -264,12 +371,13 @@ export function demoTick(dt, pad, now = performance.now()) {
     const n = game.sim; n.p = at.slice(); n.v = [0, 0, 0]; n.grounded = false;
     const yaw = Math.atan2(-dir[0], -dir[2]); n.q = [0, Math.sin(yaw/2), 0, Math.cos(yaw/2)];
     game.camPos = [at[0] - dir[0]*3, at[1] + 1, at[2] - dir[2]*3];   // Verfolgerkamera gleich hinter der Drohne, nicht vom Startplatz her
-    demo.downT = 0; demo.slowT = 0; demo.sim = n;
+    demo.downT = 0; demo.slowT = 0; demo.sim = n; demo.cam = null; cfg.cam = 'chase';
     demoReplan(demo.W, n.p, dir);
     return true;
   }
   if (game.state !== 'fly') return false;
   const c = demoSticks(s, dt);
+  demoCamTick(dt, s);
   inp.pitch = c.pitch; inp.roll = c.roll; inp.yaw = c.yaw; game.throttle = c.thr; game.armed = true;
   return true;
 }

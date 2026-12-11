@@ -9,6 +9,7 @@ export const NOTES = [
     'Jede Taste, Berührung oder ein Knüppel der Funke übernimmt, mit deinem Flugmodus, deiner Kamera und deinem OSD; nach 30 s ohne Eingabe fliegt die Demo weiter',
     'Die Demo fliegt hoch: 50 bis 100 m über dem Boden',
     'Schönere Route: Die Demo meidet leeres Gelände und zieht zu Orten, Wald, Wasser und Hügeln; dort fliegt sie tiefer und in engeren Bögen',
+    'Kameraregie: Alle 8 bis 14 s wechselt das Bild zwischen Verfolger, Drohnenkamera, Überblick, Seitenfahrt, Kreisflug und Vorbeiflug',
     'Nach einem Absturz kommt die Drohne nach 3 s am letzten freien Wegpunkt zurück']],
   ['Dezember 2026: Einschlag', [
     'Die Drohne fliegt ins Ziel und zerfällt in Teile; das Ziel springt hoch, brennt aus und raucht',
