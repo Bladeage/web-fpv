@@ -18,7 +18,7 @@ import { deLandAt } from './demap.js';
 import { meshGet, meshPut, meshStoreMB } from './rwstore.js';
 import { i3sAddL1, I3S_PHYS, i3sPhysBuild, i3sGroundAt, i3sTrisNear, i3sPhysList, I3S, i3sAdapt, i3sRoom, i3s, i3sWanted, i3sAddPage, i3sPlanes, i3sSelect, i3sEvict, i3sGeometry, i3sPageUrl, i3sGeoUrl, i3sTexUrl, i3sBytes, i3sNextUpload, i3sFailState } from './rwmesh.js';
 import { pilot, buildPilotMesh } from './pilot.js';
-import { rw, rwMesh, rwFarMesh, rwWaterMesh, rwFeatureMesh, rwModelMesh, rwMeshInput, solidH, rwNet, rwSegHit } from './realworld.js';
+import { rw, rwMesh, rwFarMesh, rwWaterMesh, rwFeatureMesh, rwModelMeshes, rwMeshInput, solidH, rwNet, rwSegHit, rwBoxSeen, rwRectDist, RW_LOD } from './realworld.js';
 const tileGl = new Map();   // echte Welt, L5b: Netze und Luftbild je nachgeladener Kachel
 // Umgebung, die mitwandert (Prüfbericht Nr. 16): gezeichneter Stand (Mitte, Größe, Version) und der nächste im Aufbau
 const farAt = { cx: 0, cz: 0, size: 1, ver: -1 };
@@ -43,7 +43,7 @@ export const glLost = { on: false, since: 0 };
 glc.addEventListener('webglcontextlost', e => { e.preventDefault(); glLost.on = true; glLost.since = performance.now(); });
 glc.addEventListener('webglcontextrestored', () => {
   trail = tether = scenMesh = null; scenVer = -1; tileGl.clear(); farNext = null; baseGl.clear(); partGl.clear(); flashMesh = tracerGl = null;
-  terrain = farGl = rwModelGl = waterGl = featGl = photoTex = farTex = lampGl = null; rwGlVer = -1; tileGlVer = -1; meshGlGen++;
+  terrain = farGl = rwModelGl = rwLowGl = waterGl = featGl = photoTex = farTex = lampGl = null; rwGlVer = -1; tileGlVer = -1; meshGlGen++;
   initGL(); resize(); glLost.on = false;
 });
 
@@ -253,11 +253,18 @@ void main(){
     vec2 uv = (vW.xz - uOrigin)/uSize;
     vec4 dd = mix(vec4(1e5), vec4(uv.x, 1.0 - uv.x, uv.y, 1.0 - uv.y)*uSize, uEdgeOpen);
     float e = all(lessThanEqual(abs(uv - 0.5), vec2(0.5))) ? min(min(dd.x, dd.y), min(dd.z, dd.w)) : min(min(uv.x, 1.0 - uv.x), min(uv.y, 1.0 - uv.y))*uSize;
-    vec3 far = groundProc(vW.xz, 0.0);
-    if (uFarOn > 0.5) {
-      vec2 fv = (vW.xz - uFarOrigin)/uFarSize;
+    // Boden außen (Prompt 282): nur am Rand des Luftbilds (unter 25 m) und gerechnet nur am Rand der Umgebung (unter 300 m).
+    // Vorher lief das Rauschen für jeden Bildpunkt und wurde im Luftbild ganz übermalt. Ableitungen vor der Verzweigung,
+    // sonst sind die Mipmaps im Zweig unbestimmt.
+    vec2 fv = (vW.xz - uFarOrigin)/uFarSize, fdx = dFdx(fv), fdy = dFdy(fv);
+    vec3 far = vec3(0.0);
+    if (e < 25.0) {
       float fe = min(min(fv.x, 1.0 - fv.x), min(fv.y, 1.0 - fv.y))*uFarSize;
-      far = mix(far, texture(uFar, clamp(fv, 0.0, 1.0)).rgb, smoothstep(-1.0, 300.0, fe));
+      if (uFarOn > 0.5 && fe >= 300.0) far = textureGrad(uFar, clamp(fv, 0.0, 1.0), fdx, fdy).rgb;
+      else {
+        far = groundProc(vW.xz, 0.0);
+        if (uFarOn > 0.5) far = mix(far, textureGrad(uFar, clamp(fv, 0.0, 1.0), fdx, fdy).rgb, smoothstep(-1.0, 300.0, fe));
+      }
     }
     c = far;
     if (e > -1.0) c = mix(c, texture(uGround, clamp(uv, 0.0, 1.0)).rgb, smoothstep(-1.0, 25.0, e));
@@ -513,7 +520,7 @@ void main(){
 
 let rotorMesh = null, rotorBlur = null, discMesh = null;
 let P = null, PS = null, PF = null, PM = null, flareK = 0, flareP = [0, 0], worldMesh = null, droneMesh = null, skyVao = null, staticCount = 0, groundCount = 0;
-let townMesh = null, eggMesh = [], birdMesh = [], pilotMesh = null, terrain = null, farGl = null, farTex = null, rwModelGl = null, photoTex = null, rwGlVer = -1, tileGlVer = -1, farDirty = false, mainDirty = false, tileGen = 0, farGen = 0, waterGl = null, featGl = null, airMesh = {}, scenMesh = null, scenParts = [], scenVer = -1, vehMesh = null, chargeMesh = null, beamMesh = null, boatMesh = {}, hotAirMesh = [], gliderMesh = null, lampGl = null, pkgMesh = null, trail = null, balloonMesh = null, tether = null, flashMesh = null, tracerGl = null;
+let townMesh = null, eggMesh = [], birdMesh = [], pilotMesh = null, terrain = null, farGl = null, farTex = null, rwModelGl = null, rwLowGl = null, rwNb = 0, rwChunks = null, rwTop = -1e9, drawEye = [0, 0, 0], photoTex = null, rwGlVer = -1, tileGlVer = -1, farDirty = false, mainDirty = false, tileGen = 0, farGen = 0, waterGl = null, featGl = null, airMesh = {}, scenMesh = null, scenParts = [], scenVer = -1, vehMesh = null, chargeMesh = null, beamMesh = null, boatMesh = {}, hotAirMesh = [], gliderMesh = null, lampGl = null, pkgMesh = null, trail = null, balloonMesh = null, tether = null, flashMesh = null, tracerGl = null;
 const partGl = new Map();   // DIS-Einheiten: Teile je Grundtyp
 const SUN = vNorm([0.45, 0.8, 0.3]);
 // Sonne in der echten Welt: passend zu den Schatten im Luftbild (die sind eingebacken; vorher widersprachen beleuchtete
@@ -698,7 +705,7 @@ function readInsets() {
 // Ziel ist die beste Bildrate der letzten Sekunden (Bildschirmtakt, auch 30 im Stromsparmodus), begrenzt auf 30 bis 60.
 // Zu langsam: 3D-Bild kleiner (bis 50 %). Reicht das nicht, schaltet "lite" teure Bildeffekte ab
 // und rechnet das OSD mit einfacher Pixeldichte. Wieder schnell genug: erst Effekte zurück, dann Auflösung.
-export const frameStat = { scale: 1, t0: 0, n: 0, fps: 0, top: 0, lite: false, slow: 0, wait: 0, liteN: 0 };
+export const frameStat = { scale: 1, t0: 0, n: 0, fps: 0, top: 0, lite: false, slow: 0, wait: 0, liteN: 0, busy: false, skipN: 0 };
 // Handy und Tablet (Finger statt Maus): höchstens 1,5-fache Pixeldichte, sonst bis 2. Annahme: spart auf Handys viel Rechenzeit, Bild bleibt scharf genug.
 const COARSE = !!(window.matchMedia && matchMedia('(pointer:coarse)').matches);
 if (COARSE) frameStat.scale = 0.75;   // Handy: vorsichtig anfangen, bei Reserve geht es hoch
@@ -709,6 +716,11 @@ function adaptRes() {
   if (now - f.t0 < 1000) return;
   const fps = f.n*1000/(now - f.t0), old = f.scale, oldLite = f.lite;
   f.t0 = now; f.n = 0; f.fps = fps;
+  // Sekunde mit dem Aufbau einer Kachel (Gelände, Umgebung, Netz): der Ruckler sagt nichts über die Grafik. Vorher sank in den
+  // ersten Sekunden mit 8 neuen Kacheln die Auflösung auf die Hälfte und der Sparmodus kam (Prompt 282).
+  // Höchstens zwei Sekunden in Folge, sonst passt sich beim Fliegen mit ständigem Nachladen nie etwas an.
+  if (f.busy && f.skipN < 2) { f.busy = false; f.skipN++; return; }
+  f.busy = false; f.skipN = 0;
   f.top = Math.max(fps, f.top*0.97);   // Bildschirmtakt schätzen, langsam vergessen
   const goal = clamp(f.top, 30, 60);   // Ziel: mindestens 30, höchstens 60 Bilder pro Sekunde
   if (!cfg.autoRes) { f.scale = 1; f.lite = false; }
@@ -841,7 +853,7 @@ export function render(dt) {
   if (!bv) lastEye = eye.slice();
   lastVf = vf;
   const vp = mMul(proj, view);
-  lastVP = vp;
+  lastVP = vp; drawEye = eye;
 
   gl.viewport(0, 0, W, H);
   const DS = dayState(cfg.night, sunDir()), FOGN = DS.fog;   // Tageszeit (N1): Licht, Nebel, Himmel
@@ -1258,7 +1270,7 @@ function loadPhoto(bytes, ver, set = t => { photoTex = t; }, cap = RW_TEX.other)
     set(t);
   }).catch(() => {});
 }
-const freeGl = m => { if (m) { gl.deleteVertexArray(m.vao); if (m.buf) gl.deleteBuffer(m.buf); if (m.ib) gl.deleteBuffer(m.ib); } };
+const freeGl = m => { if (m) { gl.deleteVertexArray(m.vao); if (m.buf) gl.deleteBuffer(m.buf); if (m.ib) gl.deleteBuffer(m.ib); if (m.ib2) gl.deleteBuffer(m.ib2); } };
 // Echte Welt: Höhenmodell mit Luftbild, Gewässer, Gebäude (LoD2, Fassaden) und Bäume, Kartenebenen. Schreibt Tiefe.
 // Neues Gebiet (rw.ver): alle Netze und das Luftbild frei geben und neu bauen.
 // 3D-Mesh: Foto 3D oder ?mesh=1, echte Welt in NRW, nicht DIS. meshShow: es ist etwas zu sehen; dann Gelände abgesenkt und
@@ -1394,25 +1406,33 @@ function meshInfo() {
 }
 function drawTerrain(meshDraw = null) {   // meshDraw: 3D-Mesh zeichnet statt Wasser, Häusern, Bäumen, Kartenlinien
   if (rwGlVer !== rw.ver) {
-    [terrain, farGl, rwModelGl, waterGl, featGl].forEach(freeGl);
+    [terrain, farGl, rwModelGl, rwLowGl, waterGl, featGl].forEach(freeGl);
     for (const t of [photoTex, farTex]) if (t) gl.deleteTexture(t);
-    terrain = farGl = rwModelGl = waterGl = featGl = photoTex = farTex = null;
+    terrain = farGl = rwModelGl = rwLowGl = waterGl = featGl = photoTex = farTex = null;
     rwGlVer = rw.ver; tileGlVer = -1;
     if (rw.dop) loadPhoto(rw.dop, rw.ver, undefined, RW_TEX.main);
     if (rw.farDop) loadPhoto(rw.farDop, rw.ver, t => { farTex = t; });
     if (farNext) { freeGl(farNext.gl); if (farNext.tex) gl.deleteTexture(farNext.tex); farNext = null; }
     if (rw.far) Object.assign(farAt, { cx: rw.far.cx, cz: rw.far.cz, size: rw.far.size, ver: rw.farVer });
   }
-  const indexed = ({ v, idx }) => { const m = upload(v), ib = gl.createBuffer();
+  // Gelände mit Nummern; idx2 und skirt (rwMesh): grobe Stufe für die Ferne, die Schürze hängt hinten an den Ecken. lo/hi: Höhen
+  // für die Sichtprüfung.
+  const indexed = ({ v, idx, idx2, skirt, parts }) => {
+    let all = v; if (skirt) { all = new Float32Array(v.length + skirt.length); all.set(v); all.set(skirt, v.length); }
+    const m = upload(all), ib = gl.createBuffer();
+    let lo = 1e9, hi = -1e9; for (let o = 1; o < v.length; o += 10) { if (v[o] < lo) lo = v[o]; if (v[o] > hi) hi = v[o]; }
+    gl.bindVertexArray(null);
+    let ib2 = null; if (idx2) { ib2 = gl.createBuffer(); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, ib2); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, idx2, gl.STATIC_DRAW); }
     gl.bindVertexArray(m.vao); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, ib); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, idx, gl.STATIC_DRAW);
-    gl.bindVertexArray(null); return { vao: m.vao, buf: m.buf, ib, n: idx.length }; };
+    gl.bindVertexArray(null); return { vao: m.vao, buf: m.buf, ib, n: idx.length, ib2, n2: idx2 ? idx2.length : 0, lo, hi, parts }; };
+  const topOf = d => { let h = -1e9; for (let o = 1; o < d.length; o += 10) if (d[o] > h) h = d[o]; return h; };
   // Kacheln (L5b) geändert: Netz der Umgebung (Löcher) und des Startgebiets (Ränder) neu bauen, Kacheln ohne Bestand frei geben.
   // Gegen Ruckler höchstens ein großer Aufbau je Bild (je 130 bis 260 ms gemessen): Kachel-Gelände, dann Gebäude, dann
   // Umgebung, dann Startgebiet. Eine neue Kachel erscheint erst, wenn die Umgebung ihr Loch hat.
   if (tileGlVer !== rw.tileVer) {
     tileGlVer = rw.tileVer;
     if (farGl) { farDirty = true; mainDirty = true; }
-    for (const [T, g] of tileGl) if (rw.tiles.get(T.i + ',' + T.j) !== T) { [g.terrain, g.model, g.water].forEach(freeGl); if (g.tex) gl.deleteTexture(g.tex); tileGl.delete(T); }
+    for (const [T, g] of tileGl) if (rw.tiles.get(T.i + ',' + T.j) !== T) { [g.terrain, g.model, g.low, g.water].forEach(freeGl); if (g.tex) gl.deleteTexture(g.tex); tileGl.delete(T); }
   }
   let budget = 1;
   for (const T of rw.tiles.values()) {
@@ -1424,8 +1444,9 @@ function drawTerrain(meshDraw = null) {   // meshDraw: 3D-Mesh zeichnet statt Wa
       if (T.dop) loadPhoto(T.dop, rw.ver, t => { if (tileGl.get(T) === n) n.tex = t; else gl.deleteTexture(t); });
     } else if (!g.model) {
       // Netz der Gebäude und Bäume (Innenstadt bis 160 ms): im Hintergrund-Thread, wenn es ihn gibt; hier nur hochladen
-      if (!g.job) g.job = rw.work ? rw.work('modelMesh', { S: rwMeshInput(T) }).catch(() => rwModelMesh(T)).then(v => { g.data = v; }) : (g.data = rwModelMesh(T), true);
-      if (g.data) { g.model = upload(g.data); g.data = null; g.water = T.water ? upload(rwWaterMesh(T)) : null; budget--; }
+      // Dazu die fernen Bäume (Detailstufen, Prompt 282): low, nb = Ecken der Gebäude am Anfang von model, top = höchster Punkt
+      if (!g.job) g.job = rw.work ? rw.work('modelMeshes', { S: rwMeshInput(T) }).catch(() => rwModelMeshes(T)).then(v => { g.data = v; }) : (g.data = rwModelMeshes(T), true);
+      if (g.data) { const r = g.data; g.model = upload(r.full); g.low = upload(r.low); g.nb = r.nb; g.chunks = r.chunks; g.top = topOf(r.full); g.data = null; g.water = T.water ? upload(rwWaterMesh(T)) : null; budget--; }
     }
   }
   // Umgebung ist mitgewandert: Luftbild laden und Netz bauen (ein Aufbau je Bild), dann beides zusammen tauschen. Bis dahin
@@ -1443,6 +1464,7 @@ function drawTerrain(meshDraw = null) {   // meshDraw: 3D-Mesh zeichnet statt Wa
   }
   if (farDirty && !farNext && budget && [...tileGl.values()].every(g => g.model)) { freeGl(farGl); farGl = indexed(rwFarMesh()); farGen = tileGen; farDirty = false; budget--; }
   if (mainDirty && !farDirty && budget) { freeGl(terrain); terrain = null; mainDirty = false; }
+  if (!budget) frameStat.busy = true;   // großer Aufbau in diesem Bild: adaptRes zählt die Sekunde nicht (Prompt 282)
   const open = (I, J) => [[I - 1, J], [I + 1, J], [I, J - 1], [I, J + 1]].map(([a, b]) => (a === 0 && b === 0) || rw.tiles.has(a + ',' + b) ? 0 : 1);
   // Gebiet fein (mit Umgebung bis genau an den Rand, sonst mit Rand bis 1,5 km); Umgebung grob mit Loch für das Gebiet
   if (!terrain) terrain = indexed(rwMesh(2, rw.far ? rw.size/2 : 1500));
@@ -1458,9 +1480,63 @@ function drawTerrain(meshDraw = null) {   // meshDraw: 3D-Mesh zeichnet statt Wa
   gl.uniform1f(P.u.uFarOn, farTex ? 1 : 0);
   if (rw.far) { gl.uniform1f(P.u.uFarSize, farAt.size); gl.uniform2f(P.u.uFarOrigin, farAt.cx - farAt.size/2, farAt.cz - farAt.size/2); }   // Luftbild der gezeichneten Umgebung
   gl.activeTexture(gl.TEXTURE0);
-  gl.bindVertexArray(terrain.vao);
-  gl.drawElements(gl.TRIANGLES, terrain.n, gl.UNSIGNED_INT, 0);
-  if (farGl) { gl.bindVertexArray(farGl.vao); gl.drawElements(gl.TRIANGLES, farGl.n, gl.UNSIGNED_INT, 0); }
+  // Sichtprüfung und Detailstufen (Prompt 282). Vorher zeichnete jedes Bild alle Kacheln voll, auch hinter der Kamera: mit
+  // 3 x 3 km etwa 2,7 Mio. Dreiecke (gemessen 11.12.2026, Köln, 7 Nachbarkacheln). Jetzt: Kacheln außerhalb des Bildes fallen weg;
+  // je Abstand der Kachel zur Kamera volle oder ferne Bäume oder keine, feines oder grobes Gelände (RW_LOD, je Gerät).
+  // Reihenfolge: erst Gebäude und Bäume (nah zuerst), dann Gelände, dann Wasser. Verdecktes Gelände rechnet die Grafikkarte so
+  // nicht mehr aus (Tiefentest vor der Farbe), Wasser mischt sich zuletzt darüber.
+  const Pl = i3sPlanes(lastVP), ex = drawEye[0], ez = drawEye[2], mh = rw.far ? rw.size/2 : 1500;
+  if (!waterGl && rw.water) waterGl = upload(rwWaterMesh());
+  if (!rwModelGl && rw.main) { const r = rwModelMeshes(); rwModelGl = upload(r.full); rwLowGl = upload(r.low); rwNb = r.nb; rwChunks = r.chunks; rwTop = topOf(r.full); }
+  const items = [{ T: null, terrain, model: rwModelGl, low: rwLowGl, nb: rwNb, chunks: rwChunks, water: waterGl, tex: photoTex, cx: 0, cz: 0, h: mh, top: rwTop }];
+  for (const T of rw.tiles.values()) {
+    const g = tileGl.get(T);
+    if (!g || !g.model || g.born > farGen) continue;   // noch im Aufbau
+    items.push({ T, terrain: g.terrain, model: g.model, low: g.low, nb: g.nb, chunks: g.chunks, water: g.water, tex: g.tex, cx: T.dx, cz: T.dz, h: rw.size/2, top: g.top });
+  }
+  const vis = [];
+  for (const it of items) {
+    const lo = it.terrain.lo - 3, hi = Math.max(it.terrain.hi, it.top ?? -1e9) + 2;
+    if (!rwBoxSeen(Pl, [it.cx - it.h, lo, it.cz - it.h], [it.cx + it.h, hi, it.cz + it.h])) continue;
+    it.d = rwRectDist(ex, ez, it.cx, it.cz, it.h); it.lo = lo; it.hi = hi; vis.push(it);
+  }
+  vis.sort((a, b) => a.d - b.d);
+  const bindItem = it => {
+    if (it.T) { gl.uniform2f(P.u.uOrigin, it.T.dx - rw.size/2, it.T.dz - rw.size/2); gl.uniform4fv(P.u.uEdgeOpen, open(it.T.i, it.T.j)); }
+    else { gl.uniform2f(P.u.uOrigin, -rw.size/2, -rw.size/2); gl.uniform4fv(P.u.uEdgeOpen, open(0, 0)); }
+    gl.bindTexture(gl.TEXTURE_2D, it.tex || groundTex);
+  };
+  // Bereiche [a, b) sammeln, aneinander grenzende zusammen: weniger Zeichenaufrufe
+  const runs = (L, a, b) => { if (b <= a) return; const r = L[L.length - 1]; if (r && r[1] === a) r[1] = b; else L.push([a, b]); };
+  const CH = RW_LOD.chunk;
+  if (!meshDraw) for (const it of vis) {
+    if (!it.model) continue;
+    bindItem(it); gl.bindVertexArray(it.model.vao);
+    if (!it.chunks || !it.low) { gl.drawArrays(gl.TRIANGLES, 0, it.model.count); continue; }   // ohne Stücke: alles voll
+    if (it.nb) gl.drawArrays(gl.TRIANGLES, 0, it.nb);   // Gebäude voll
+    const F = [], L = [];
+    for (const c of it.chunks) {   // Bäume je Stück: außerhalb des Bildes keine, sonst nach Abstand voll, fern oder keine
+      if (!rwBoxSeen(Pl, [c.x0, it.lo, c.z0], [c.x0 + CH, it.hi, c.z0 + CH])) continue;
+      const d = rwRectDist(ex, ez, c.x0 + CH/2, c.z0 + CH/2, CH/2);
+      if (d < RW_LOD.tree) runs(F, c.f0, c.f1); else if (d < RW_LOD.treeFar) runs(L, c.l0, c.l1);
+    }
+    for (const [a, b] of F) gl.drawArrays(gl.TRIANGLES, a, b - a);
+    if (L.length) { gl.bindVertexArray(it.low.vao); for (const [a, b] of L) gl.drawArrays(gl.TRIANGLES, a, b - a); }
+  }
+  for (const it of vis) {
+    bindItem(it); const g = it.terrain, far = !!g.ib2 && it.d > RW_LOD.ground;
+    gl.bindVertexArray(g.vao); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, far ? g.ib2 : g.ib);
+    if (far || !g.parts) { gl.drawElements(gl.TRIANGLES, far ? g.n2 : g.n, gl.UNSIGNED_INT, 0); continue; }
+    const R = [];   // feines Gelände: nur Blöcke im Bild
+    for (const q of g.parts) if (rwBoxSeen(Pl, [q.x0, it.lo, q.z0], [q.x1, it.hi, q.z1])) runs(R, q.a, q.a + q.n);
+    for (const [a, b] of R) gl.drawElements(gl.TRIANGLES, b - a, gl.UNSIGNED_INT, a*4);
+  }
+  gl.uniform2f(P.u.uOrigin, -rw.size/2, -rw.size/2); gl.uniform4fv(P.u.uEdgeOpen, open(0, 0)); gl.bindTexture(gl.TEXTURE_2D, photoTex || groundTex);
+  if (farGl) {   // Umgebung: nur Blöcke im Bild
+    gl.bindVertexArray(farGl.vao); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, farGl.ib);
+    if (!farGl.parts) gl.drawElements(gl.TRIANGLES, farGl.n, gl.UNSIGNED_INT, 0);
+    else { const R = []; for (const q of farGl.parts) if (rwBoxSeen(Pl, [q.x0, farGl.lo - 3, q.z0], [q.x1, farGl.hi + 3, q.z1])) runs(R, q.a, q.a + q.n); for (const [a, b] of R) gl.drawElements(gl.TRIANGLES, b - a, gl.UNSIGNED_INT, a*4); }
+  }
   // Gewässer (Basis-DLM): Fläche über dem Flussbett; der Shader tönt das Luftbild darunter und spiegelt den Horizont.
   // Mit Blending, damit der Rand (Alpha aus dem Wasseranteil je Ecke) weich ins Ufer läuft; nach vorn gezogen (16 Einheiten;
   // 4 reichten aus der Höhe nicht, dazu liegt das gezeichnete Bett tiefer, WATER_DIP), damit der Spiegel in der Ferne nicht mit
@@ -1469,22 +1545,7 @@ function drawTerrain(meshDraw = null) {   // meshDraw: 3D-Mesh zeichnet statt Wa
     gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA); gl.enable(gl.POLYGON_OFFSET_FILL); gl.polygonOffset(-1, -16);
     gl.bindVertexArray(m.vao); gl.drawArrays(gl.TRIANGLES, 0, m.count);
     gl.disable(gl.POLYGON_OFFSET_FILL); gl.disable(gl.BLEND); };
-  if (!waterGl && rw.water) waterGl = upload(rwWaterMesh());
-  if (!meshDraw) drawWater(waterGl);
-  // Gebäude und Bäume, ein Netz
-  if (!rwModelGl && rw.main) rwModelGl = upload(rwModelMesh());
-  if (rwModelGl && !meshDraw) { gl.bindVertexArray(rwModelGl.vao); gl.drawArrays(gl.TRIANGLES, 0, rwModelGl.count); }
-  // Nachgeladene Kacheln: je Kachel Gelände, Wasser, Gebäude und Bäume mit eigenem Luftbild
-  for (const T of rw.tiles.values()) {
-    const g = tileGl.get(T);
-    if (!g || !g.model || g.born > farGen) continue;   // noch im Aufbau
-    gl.uniform2f(P.u.uOrigin, T.dx - rw.size/2, T.dz - rw.size/2); gl.uniform4fv(P.u.uEdgeOpen, open(T.i, T.j));
-    gl.bindTexture(gl.TEXTURE_2D, g.tex || groundTex);
-    gl.bindVertexArray(g.terrain.vao); gl.drawElements(gl.TRIANGLES, g.terrain.n, gl.UNSIGNED_INT, 0);
-    if (meshDraw) continue;
-    drawWater(g.water);
-    gl.bindVertexArray(g.model.vao); gl.drawArrays(gl.TRIANGLES, 0, g.model.count);
-  }
+  if (!meshDraw) for (const it of vis) if (it.water && it.water.count) { bindItem(it); drawWater(it.water); }
   gl.uniform2f(P.u.uOrigin, -rw.size/2, -rw.size/2); gl.uniform4fv(P.u.uEdgeOpen, open(0, 0)); gl.bindTexture(gl.TEXTURE_2D, photoTex || groundTex);
   // Kartenebenen (nur Anzeige): Bänder für Bäche, Straßen, Brücken, Waldränder; leicht nach vorn gezogen
   if (rw.features && osdOn(cfg.osd, 'mapLayers') && !meshDraw) {

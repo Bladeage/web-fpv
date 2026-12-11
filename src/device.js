@@ -2,7 +2,7 @@
    Ohne DOM, in Node testbar. Die Gerätedaten sammelt render.js (Grafikkarte) und menu.js (Platz im Browser) und reicht sie hier herein.
    Wahl des Nutzers in cfg.mem: 'auto' (Vorgabe), 'low' (Sparsam: eine Stufe tiefer, Browser-Speicher wie vor G3), 'high' (Viel: eine
    Stufe höher, mehr Browser-Speicher). Alle Zahlen sind Schätzungen; die Annahmen stehen an der Tabelle. */
-import { RW_STREAM } from './realworld.js';
+import { RW_STREAM, RW_LOD } from './realworld.js';
 import { I3S } from './rwmesh.js';
 import { RW_CAP } from './rwstore.js';
 
@@ -11,11 +11,13 @@ import { RW_CAP } from './rwstore.js';
 // tiles: Kacheln im Arbeitsspeicher, drop: Abstand in m, ab dem eine Kachel aus dem Arbeitsspeicher geht (sie bleibt im Browser-Speicher).
 // Annahme Grafikspeicher je Kachel: etwa 25 MB (Luftbild 2048² mit Mipmaps 21 MB, render.js, dazu Netz). Stufe 3: 36 Kacheln etwa 0,9 GB,
 // dazu das Mesh 1,6 GB, zusammen etwa 2,5 GB. Mesh: gpuMB, maxNodes, keep (s ohne Zeichnen bis zur Freigabe), para (Abrufe), texMax.
+// lod (Prompt 282): Grenzen der Detailstufen in m wie RW_LOD (realworld.js); schwache Geräte zeichnen volle Bäume und feines
+// Gelände nur nah, ferne Bäume bis 900 m. Schätzung: so bleibt die Zahl der Dreiecke etwa beim Stand vor den 3 x 3 Kacheln.
 export const DEV_LEVELS = [
-  { name: 'Schwach', tiles: 8, drop: 1600, gpuMB: 90, maxNodes: 80, keep: 15, para: 4, texMax: 1024 },
-  { name: 'Mittel', tiles: 12, drop: 2000, gpuMB: 400, maxNodes: 240, keep: 15, para: 6, texMax: 0 },
-  { name: 'Stark', tiles: 24, drop: 3500, gpuMB: 1000, maxNodes: 500, keep: 40, para: 6, texMax: 0 },
-  { name: 'Sehr stark', tiles: 36, drop: 5000, gpuMB: 1600, maxNodes: 800, keep: 60, para: 8, texMax: 0 }
+  { name: 'Schwach', tiles: 8, drop: 1600, gpuMB: 90, maxNodes: 80, keep: 15, para: 4, texMax: 1024, lod: { tree: 200, treeFar: 900, ground: 250 } },
+  { name: 'Mittel', tiles: 12, drop: 2000, gpuMB: 400, maxNodes: 240, keep: 15, para: 6, texMax: 0, lod: { tree: 300, treeFar: 1600, ground: 350 } },
+  { name: 'Stark', tiles: 24, drop: 3500, gpuMB: 1000, maxNodes: 500, keep: 40, para: 6, texMax: 0, lod: { tree: 450, treeFar: 2500, ground: 500 } },
+  { name: 'Sehr stark', tiles: 36, drop: 5000, gpuMB: 1600, maxNodes: 800, keep: 60, para: 8, texMax: 0, lod: { tree: 600, treeFar: 3500, ground: 700 } }
 ];
 // Browser-Speicher je Wahl: Anteil am Platz, den der Browser der Seite gibt (navigator.storage.estimate), für Kacheln und für das Mesh je
 // einzeln, mindestens die Werte vor G3 (Kacheln 400 MB, Mesh 500 MB, Handy 150 MB), höchstens max MB. Sparsam: genau die Werte vor G3.
@@ -52,17 +54,20 @@ export function devApply(info, mode = 'auto', quota = 0) {
   const p = devProfile(info, mode, quota);
   Object.assign(dev, { info, mode, p, cut: false });
   Object.assign(RW_STREAM, { max: p.tiles, drop: p.drop });
+  Object.assign(RW_LOD, p.lod);
   Object.assign(I3S, { gpuMB: p.gpuMB, maxNodes: p.maxNodes, keep: p.keep, para: p.para, texMax: p.texMax || undefined });
   Object.assign(RW_CAP, { tileMB: p.tileMB, meshMB: p.meshMB });
   return p;
 }
 // Ruckelschutz: Läuft das Bild im Sparmodus (frameStat.lite, render.js: zu langsam trotz kleinerer Auflösung), halten wir höchstens
-// 60 % der Kacheln (mindestens 8) und laden ab 75 % des Abstands nicht mehr nach. Ist der Sparmodus aus, gelten wieder die Grenzen der Stufe.
+// 60 % der Kacheln (mindestens 8) und laden ab 75 % des Abstands nicht mehr nach. Dazu die Detailstufen auf 60 % des Abstands
+// (Prompt 282; vorher half der Sparmodus der Grafik kaum). Ist der Sparmodus aus, gelten wieder die Grenzen der Stufe.
 export function devAdapt(lite) {
   if (!dev.p || lite === dev.cut) return false;
   dev.cut = lite;
   RW_STREAM.max = lite ? Math.max(8, Math.round(dev.p.tiles*0.6)) : dev.p.tiles;
   RW_STREAM.drop = lite ? Math.max(1600, Math.round(dev.p.drop*0.75)) : dev.p.drop;
+  for (const k of Object.keys(dev.p.lod)) RW_LOD[k] = Math.round(dev.p.lod[k]*(lite ? 0.6 : 1));
   return true;
 }
 // Eine Zeile für den Reiter „Daten“
