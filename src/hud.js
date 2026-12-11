@@ -4,7 +4,7 @@ import { fmtTime } from './format.js';
 import { cfg, game, tch, inp, ptr, messages, keyOf, keyName } from './state.js';
 import { bf } from './bf.js';
 import { rw, groundH, solidH, rwLatLon, rwPlace, rwPlaceCenters } from './realworld.js';
-import { PHYS, BAT } from './physics.js';
+import { PHYS, BAT, task } from './physics.js';
 import { gp } from './gamepad.js';
 import { glc, glLost, hctx, vw, vh, inset, lastVP, lastCamQ, lastVf, frameStat } from './render.js';
 import { touchUI, stickR } from './input.js';
@@ -361,7 +361,7 @@ export function drawHud() {
     txt(ch ? (/^Sprengladung im Ziel|getroffen$/.test(s.crashMsg || '') ? 'ZIEL ZERSTÖRT' : 'GEZÜNDET') : 'ABSTURZ', W/2, y0, 'center', ch ? '#ffb347' : '#ff5a4a');
     c.font = `${weight} ${fs}px ${FONT}`;
     txt(ch && !/^Sprengladung im Ziel|getroffen$/.test(s.crashMsg || '') ? 'Ladung ohne Ziel gezündet (' + s.crashMsg + ')' : chargeOn() && !s.armed ? s.crashMsg + ' (Ladung noch nicht scharf)' : s.crashMsg, W/2, y0 + fs*1.8, 'center');
-    txt(ch ? 'Neue Drohne kommt gleich' : gp.connected ? 'Taste an der Funke oder R für Neustart' : touchUI ? 'Tippen für Neustart' : 'R für Neustart', W/2, y0 + fs*3.3, 'center', '#dfe6ea');
+    txt(ch ? 'Neue Drohne kommt gleich' + (task.canSkip() ? ' · ' + (gp.connected ? 'Taste an der Funke' : touchUI ? 'Tippen' : 'R') + ': sofort' : '') : gp.connected ? 'Taste an der Funke oder R für Neustart' : touchUI ? 'Tippen für Neustart' : 'R für Neustart', W/2, y0 + fs*3.3, 'center', '#dfe6ea');
   }
 }
 

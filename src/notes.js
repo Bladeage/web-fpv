@@ -7,7 +7,8 @@ export const NOTES = [
     'Die Drohne fliegt ins Ziel und zerfällt in Teile; das Ziel springt hoch, brennt aus und raucht',
     'Kleiner Feuerball, der wächst; Rauch steigt und treibt mit dem Wind; weiche Teilchen statt Kanten',
     'Die Kamera gleitet aus der Drohnen- oder Verfolgerkamera zurück und zeigt den Einschlag 5 s lang',
-    'DIS-Übung: nach der Explosion kommt von selbst eine neue Drohne am Start']],
+    'DIS-Übung: nach der Explosion kommt von selbst eine neue Drohne am Start',
+    'Wartezeit überspringen: nach 1 s holt R, Tippen oder eine Taste an der Funke die nächste Drohne sofort']],
   ['Dezember 2026: Schneller mit weiter Sicht', [
     'Echte Welt: Was nicht im Bild ist, wird nicht gezeichnet',
     'Ferne Bäume einfacher, fernes Gelände gröber; die Grenzen hängen vom Gerät ab',
