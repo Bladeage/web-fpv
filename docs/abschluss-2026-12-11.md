@@ -26,6 +26,11 @@ Einzelheiten je Auftrag in `docs/prompt-historie.md`, für Spieler in `docs/vers
 - Kameraregie: alle 8 bis 14 s Verfolger, Drohnenkamera, Überblick, Seitenfahrt, Kreisflug oder Vorbeiflug.
 - Alle Zahlen sind Schätzungen und stehen gesammelt in `DEMO`, `DEMO_SEE` und `DEMO_CAM` (`src/demo.js`).
 
+## Nachtrag 15.12.2026
+
+- Erfurt und Hamburg im Test-Browser geladen und angesehen: Luftbild des Landes, 19 s und 15 s (Prompt 291).
+- Taktischer Flug versteckt, gestuft mit der DIS-Übung: 5 Klicks auf den Hintergrund des Hauptmenüs zeigen ihn, 10 Klicks dazu die DIS-Übung (Prompt 292). Die Hilfe nennt ihn erst, wenn er sichtbar ist.
+
 ## Zahlen
 
 - `npm test`: 433 Tests, 432 grün, 1 übersprungen (Windows-Brücke).
@@ -34,7 +39,7 @@ Einzelheiten je Auftrag in `docs/prompt-historie.md`, für Spieler in `docs/vers
 
 ## Offen
 
-1. **Abnahme durch den Nutzer** nach `docs/test-liste.md`. Neu seit dem 01.12.2026: A7d bis A7h (Einschlag, Überspringen), A16 bis A18 mit A17a und A17b (Demo-Flug), C6a (Demo mit Funke).
+1. **Abnahme durch den Nutzer** nach `docs/test-liste.md`. Neu seit dem 01.12.2026: A7d bis A7h (Einschlag, Überspringen), A15 (versteckte Flugarten, geändert am 15.12.2026), A16 bis A18 mit A17a und A17b (Demo-Flug), C6a (Demo mit Funke).
 2. **PR #26** (andere Sitzung, 25.11.2026): erledigt am 11.12.2026 (Prompt 290). Das Luftbild für Thüringen und Hamburg ist übernommen, der Rest war durch die Vektorkacheln (PR #33) überholt. PR #26 ist geschlossen.
 3. **Demo-Flug, Etappe „Start im Leerlauf“** (Demo startet von selbst nach einigen Minuten im Hauptmenü): nicht umgesetzt. Offen sind Welt und Ort für den Selbststart.
 4. **Nicht mit echtem Gerät geprüft:** Demo mit Funke (Schwelle 15 % je Achse ist geschätzt), Bildrate der echten Welt auf einer echten Grafikkarte (B8), die übrigen Punkte aus `docs/abschluss-2026-11-24.md`, Abschnitt „Offen“, Punkt 2.

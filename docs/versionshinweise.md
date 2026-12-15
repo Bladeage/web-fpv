@@ -2,6 +2,11 @@
 
 Die Version steht im Hauptmenü unten: `Version 1.<Zahl der Änderungen> (Datum)`. Dieselben Punkte zeigt das Programm unter „Neuerungen, Quellen und Lizenzen“ (`src/notes.js`).
 
+## Dezember 2026: Aufgeräumtes Hauptmenü
+
+- Im Hauptmenü steht nur noch der Parcours-Flug; Taktischer Flug und DIS-Übung sind versteckt
+- Wer zuletzt taktisch geflogen ist, sieht den Knopf weiter
+
 ## Dezember 2026: Thüringen und Hamburg
 
 - Luftbild für Thüringen und Hamburg; beide Länder sind auf der Karte jetzt gelb

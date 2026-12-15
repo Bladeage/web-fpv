@@ -3,6 +3,9 @@
 
 // Neueste zuerst: [Überschrift, [Punkte]]
 export const NOTES = [
+  ['Dezember 2026: Aufgeräumtes Hauptmenü', [
+    'Im Hauptmenü steht nur noch der Parcours-Flug; Taktischer Flug und DIS-Übung sind versteckt',
+    'Wer zuletzt taktisch geflogen ist, sieht den Knopf weiter']],
   ['Dezember 2026: Thüringen und Hamburg', [
     'Luftbild für Thüringen und Hamburg; beide Länder sind auf der Karte jetzt gelb',
     'Damit hat jedes der 16 Bundesländer mindestens einen eigenen Dienst']],
