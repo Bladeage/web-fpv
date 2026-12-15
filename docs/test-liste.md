@@ -31,7 +31,7 @@ Seite: https://bladeage.github.io/web-fpv/ (vor dem Test neu laden, damit der ne
 - [ ] A12 Stufe „Mittel“: Der Akku wird leer. Bei 0 mAh Rest bleiben die Motoren stehen („Akku leer“).
 - [ ] A13 Einstellungen: Reiter Bild, Spiel, Steuerung, OSD, Hilfe. Jede Einstellung steht dort, wo du sie erwartest.
 - [ ] A14 Hauptmenü unten: „Neuerungen, Quellen und Lizenzen“ öffnet die Seite mit allen Quellen.
-- [ ] A15 Zehnmal auf den Hintergrund des Hauptmenüs klicken: Der Knopf „DIS-Übung“ erscheint.
+- [ ] A15 Im Hauptmenü steht nur „Parcours-Flug“. Fünfmal auf den Hintergrund des Hauptmenüs klicken: Der Knopf „Taktischer Flug“ erscheint (für A6 bis A10 und B5 nötig). Fünfmal weiter: Der Knopf „DIS-Übung“ erscheint. Nach dem Neuladen sind beide wieder weg, außer die zuletzt gewählte Flugart.
 - [ ] A16 Im Hauptmenü „demo“ tippen: Der Knopf „Demo-Flug“ erscheint. Spielkarte oder echte Welt wählen, starten: Die Drohne fliegt von selbst, unten steht „DEMO“, Kamera von außen.
 - [ ] A17 Vorher Acro und Drohnenkamera einstellen. Im Demo-Flug (50 bis 100 m hoch) eine Pfeiltaste drücken: „Du steuerst“, Acro, deine Kamera und dein OSD kommen zurück, die Drohne steigt nicht von selbst. 30 s nichts drücken: Ab 10 s vorher zählt „Demo fliegt weiter in N s“, danach fliegt die Demo weiter.
 - [ ] A17a Demo-Flug in der echten Welt 3 Minuten zusehen: Die Route führt meist über Orte, Wald, Wasser oder Hügel, selten länger über leere Felder.

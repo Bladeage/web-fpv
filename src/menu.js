@@ -568,10 +568,17 @@ document.querySelectorAll('#modeTabs button').forEach(b => b.addEventListener('c
 // Flugart aus dem Hauptmenü
 // DIS-Übung als dritte Flugart (docs/plan-menue.md): eigene Seite, cfg.verbund folgt der Flugart; die ebene Fläche der Übung gilt
 // nicht für Parcours und Taktisch
-// DIS-Übung versteckt (Prompt 231): erst nach 10 Klicks auf den Hintergrund des Hauptmenüs, bis zum Neuladen; war DIS zuletzt gewählt, gleich sichtbar
-let disTaps = 0;
-if (cfg.flight === 'dis') $('goDis').hidden = false;
-menu.addEventListener('click', e => { if (e.target === menu && !document.querySelector('[data-screen=main]').hidden && ++disTaps >= 10) $('goDis').hidden = false; });
+// Versteckte Flugarten, gestuft (Prompt 231 und 291): Klicks auf den Hintergrund des Hauptmenüs, 5 zeigen den Taktischen Flug
+// (mit seinem Text in Hilfe und Einführung), 10 dazu die DIS-Übung; bis zum Neuladen. War eine davon zuletzt gewählt, gleich sichtbar
+let bgTaps = 0;
+const tacShow = () => { if ($('goTac').hidden) { $('goTac').hidden = false; $('helpTac').hidden = false; fitPanel(); } };
+const disShow = () => { tacShow(); if ($('goDis').hidden) { $('goDis').hidden = false; fitPanel(); } };
+if (cfg.flight === 'tactical') tacShow();
+if (cfg.flight === 'dis') disShow();
+menu.addEventListener('click', e => {
+  if (e.target !== menu || document.querySelector('[data-screen=main]').hidden) return;
+  if (++bgTaps >= 10) disShow(); else if (bgTaps >= 5) tacShow();
+});
 // Demo-Flug versteckt (Prompt 285): im Hauptmenü das Wort „demo“ tippen oder den Titel 2 s gedrückt halten, bis zum Neuladen
 const demoShow = () => { if ($('goDemo').hidden) { $('goDemo').hidden = false; fitPanel(); } };
 addEventListener('keydown', e => { if (!menu.hidden && !document.querySelector('[data-screen=main]').hidden && demoWord(e.key)) demoShow(); });
@@ -875,7 +882,7 @@ const INTRO = [
   ['Steuern', () => gp.connected ? ['Die Funke ist erkannt. Linker Knüppel: Gas und Drehen. Rechter Knüppel: vor, zurück und seitlich.', 'Stimmt eine Richtung nicht, änderst du sie unter Einstellungen, Steuerung.', 'Eine freie Taste an der Funke startet nach einem Absturz neu.']
     : matchMedia('(pointer: coarse)').matches ? ['Linker Daumen: hoch und runter ist Gas, links und rechts dreht die Drohne.', 'Rechter Daumen: vor, zurück und seitlich fliegen.', 'Tippen startet nach einem Absturz neu.']
     : ['W und S: mehr und weniger Gas. A und D: die Drohne drehen.', 'Pfeiltasten: vor, zurück und seitlich fliegen.', 'R startet neu. Esc öffnet das Menü.', 'Eine Funke oder ein Gamepad per USB wird von selbst erkannt.']],
-  ['Auftrag wählen', () => ['Parcours-Flug: Tore, Ringe, Landung und mehr zum Üben.', 'Taktischer Flug: aufklären und Ziele treffen.', 'Jeder Auftrag geht auf der Spielkarte oder in der echten Welt.', 'Die Schwierigkeit „Lernen“ ist voreingestellt: kein Schaden, Akku unendlich, durch Hindernisse.']],
+  ['Auftrag wählen', () => ['Parcours-Flug: Tore, Ringe, Landung und mehr zum Üben.', ...($('goTac').hidden ? [] : ['Taktischer Flug: aufklären und Ziele treffen.']), 'Jeder Auftrag geht auf der Spielkarte oder in der echten Welt.', 'Die Schwierigkeit „Lernen“ ist voreingestellt: kein Schaden, Akku unendlich, durch Hindernisse.']],
   ['Hilfe finden', () => ['Im Flug öffnet der Knopf ☰ oben links (oder Esc) die Pause mit den Einstellungen.', 'Einstellungen, Hilfe erklärt Steuerung, Aufträge, echte Welt und Funke.', 'Dort findest du auch diese Einführung wieder.']]
 ];
 // Über das Programm (F4): Neuerungen und alle Quellen mit Lizenz; die Dienste der Länder kommen aus der aktuellen Quellenliste

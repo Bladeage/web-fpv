@@ -38,6 +38,10 @@ Ausgaben: `dist/fpvsim.html` und `dist/fpvsim.aspx` (für SharePoint, reines ASC
 3. Die Farben der Karte zeigen, welche amtlichen Daten es je Bundesland gibt: blau dazu das 3D-Mesh (NRW), grün Höhen oder Luftbild mit Bäumen und Gebäuden, gelb Höhen oder Luftbild mit Bäumen, rot nur Höhen oder Luftbild, dunkelgrau keine eigenen Daten. Wo ein Land Gebäude, Wald oder Gewässer nicht liefert, kommen sie aus OpenStreetMap.
 4. Ein Ort lädt 15 bis 200 MB und bleibt danach im Browser gespeichert. Gespeicherte Orte, Export und die Quellen der Länder stehen unter „Daten und Quellen“.
 
+### Versteckte Flugarten
+
+Im Hauptmenü steht nur „Parcours-Flug“. Fünf Klicks auf den Hintergrund des Hauptmenüs zeigen „Taktischer Flug“, zehn Klicks dazu „DIS-Übung“. Das gilt bis zum Neuladen. Die zuletzt gewählte Flugart bleibt sichtbar.
+
 ### Demo-Flug (versteckt)
 
 1. Im Hauptmenü „demo“ tippen oder 2 s auf den Titel drücken. Der Knopf „Demo-Flug“ erscheint.
@@ -55,7 +59,7 @@ Ausgaben: `dist/fpvsim.html` und `dist/fpvsim.aspx` (für SharePoint, reines ASC
 
 ## Für die Entwicklung
 
-- Stand 11.12.2026: Feinschliff zum Release, danach echte Welt nachgebessert, Fehlersuche, Schwierigkeit als eine Wahl, Einschlag mit Explosion, schnellere echte Welt, der versteckte Demo-Flug und Luftbild für Thüringen und Hamburg. Zusammenfassung und offene Punkte in `docs/abschluss-2026-12-11.md` (davor `docs/abschluss-2026-11-24.md`). Versionshinweise: `docs/versionshinweise.md`. Test-Liste für echte Geräte: `docs/test-liste.md`.
+- Stand 11.12.2026: Feinschliff zum Release, danach echte Welt nachgebessert, Fehlersuche, Schwierigkeit als eine Wahl, Einschlag mit Explosion, schnellere echte Welt, der versteckte Demo-Flug, Luftbild für Thüringen und Hamburg und der versteckte Taktische Flug. Zusammenfassung und offene Punkte in `docs/abschluss-2026-12-11.md` (davor `docs/abschluss-2026-11-24.md`). Versionshinweise: `docs/versionshinweise.md`. Test-Liste für echte Geräte: `docs/test-liste.md`.
 - Fehlersuche: `docs/pruefung-2026-12-01.md`. Bildrate der echten Welt: `docs/leistung-2026-12-11.md`. Plan des Feinschliffs: `docs/plan-feinschliff.md`.
 - Prüfung der Funktionen: `docs/pruefung-2026-11-24.md`. Funktionsprüfung zum Abschluss (25.11.2026): `docs/pruefung-2026-11-25.md`. Quellen der echten Welt: `docs/plan-quellen.md`.
 - Früherer Abschluss (13.11.2026): `docs/abschluss-2026-11-13.md`
